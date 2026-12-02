@@ -56,6 +56,9 @@ grep -Fq 'KERNEL=="ext_5v_out"' "${ROOT_DIR}/packaging/deb/70-cap-lora-1262.rule
 grep -Fq 'umask 022' "${PACKAGE_SCRIPT}"
 grep -Fq 'Version: ${DEBIAN_VERSION}' "${PACKAGE_SCRIPT}"
 grep -Fq 'licenses/Montserrat-OFL.txt' "${PACKAGE_SCRIPT}"
+grep -Fq 'licenses/CardputerZero-launcher.txt' "${PACKAGE_SCRIPT}"
+grep -Fq -- '-DCAP_LORA_JAPANESE_INPUT=ON' "${PACKAGE_SCRIPT}"
+grep -Eq '^Depends: .*libglib2\.0-0t64 \| libglib2\.0-0, libfreetype6$' "${PACKAGE_SCRIPT}"
 if grep -Eq 'chgrp root|chmod g-w' "${PACKAGE_SCRIPT}"; then
     echo "Package removal must not revoke the BSP's shared ext_5v_out permissions" >&2
     exit 1

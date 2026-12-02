@@ -130,6 +130,37 @@ int main()
     CHECK(!model.insert_text("p"));
     CHECK(model.tx_input() == maximum_paste);
 
+    // Japanese input commits UTF-8. Editing works per code point, and a
+    // commit that does not fit is cut on a code point boundary.
+    model.cancel_editor();
+    model.begin_send();
+    CHECK(model.insert_text("a\xE6\x97\xA5\xE6\x9C\xAC"));  // "a日本"
+    CHECK(model.cursor_position() == 7);
+    CHECK(model.move_cursor(-1));
+    CHECK(model.cursor_position() == 4);
+    CHECK(model.insert_text("\xE8\xAA\x9E"));  // "語"
+    CHECK(model.tx_input() == "a\xE6\x97\xA5\xE8\xAA\x9E\xE6\x9C\xAC");
+    CHECK(model.erase_character());
+    CHECK(model.tx_input() == "a\xE6\x97\xA5\xE6\x9C\xAC");
+    CHECK(model.cursor_position() == 4);
+    model.set_cursor_position(5);
+    CHECK(model.cursor_position() == 4);
+    CHECK(model.move_cursor(1));
+    CHECK(model.cursor_position() == 7);
+    CHECK(!model.insert_text("bad\nline"));
+    CHECK(!model.insert_text("\xE6\x97"));
+    model.cancel_editor();
+    model.begin_send();
+    const std::string almost_full(LoraPageModel::TX_INPUT_LIMIT - 2, 'j');
+    CHECK(model.insert_text(almost_full));
+    CHECK(!model.insert_text("\xE6\x97\xA5"));  // 3 bytes never fit in 2
+    CHECK(model.send_status() == "Message is too long");
+    CHECK(model.tx_input() == almost_full);
+    model.begin_nickname_edit();
+    CHECK(!model.insert_text("\xE6\x97\xA5"));  // nicknames stay ASCII
+    model.cancel_editor();
+    model.begin_send();
+
     const std::string quoted_message(LoraPageModel::TX_INPUT_LIMIT, 'q');
     const std::string maximum_reply(lora_chat_protocol::kMaxReplyMessageBytes, 'r');
     model.begin_reply(quoted_message, "Alice");

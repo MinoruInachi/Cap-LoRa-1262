@@ -99,12 +99,15 @@ validate_output_path "${BUILD_DIR}" "build" "${ROOT_DIR}/build"
 validate_output_path "${STAGE_DIR}" "staging" "${ROOT_DIR}/build"
 validate_output_path "${DIST_DIR}" "distribution" "${ROOT_DIR}/dist"
 
+# Packages always carry Japanese text and input: a sysroot without GLib or
+# FreeType must fail the build rather than ship a package without them.
 CMAKE_CONFIGURE_ARGS=(
     -S "${ROOT_DIR}"
     -B "${BUILD_DIR}"
     -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
     -DCAP_LORA_BIN_NAME="${BIN_NAME}"
     -DCAP_LORA_USE_SDL=OFF
+    -DCAP_LORA_JAPANESE_INPUT=ON
     -DCAP_LORA_OUTPUT_DIR="${BUILD_DIR}/dist"
 )
 
@@ -157,10 +160,12 @@ SMOOTH_UI_LICENSE_FILE="${ROOT_DIR}/dependencies/smooth_ui_toolkit/LICENSE"
 RADIOLIB_LICENSE_FILE="${ROOT_DIR}/dependencies/RadioLib/license.txt"
 PIGWEED_LICENSE_FILE="${ROOT_DIR}/dependencies/pigweed/LICENSE"
 FUCHSIA_STDCOMPAT_LICENSE_FILE="${ROOT_DIR}/dependencies/pigweed/third_party/fuchsia/repo/LICENSE"
+LAUNCHER_LICENSE_FILE="${ROOT_DIR}/dependencies/launcher/LICENSE"
 for path in "${EXECUTABLE}" "${DESKTOP_TEMPLATE}" "${UDEV_RULES_FILE}" "${ICON_FILE}" "${LICENSE_FILE}" \
     "${THIRD_PARTY_NOTICES_FILE}" "${LVGL_LICENSE_FILE}" "${LODEPNG_LICENSE_FILE}" \
     "${MONTSERRAT_LICENSE_FILE}" "${SPDLOG_LICENSE_FILE}" "${SMOOTH_UI_LICENSE_FILE}" \
-    "${RADIOLIB_LICENSE_FILE}" "${PIGWEED_LICENSE_FILE}" "${FUCHSIA_STDCOMPAT_LICENSE_FILE}"; do
+    "${RADIOLIB_LICENSE_FILE}" "${PIGWEED_LICENSE_FILE}" "${FUCHSIA_STDCOMPAT_LICENSE_FILE}" \
+    "${LAUNCHER_LICENSE_FILE}"; do
     if [[ ! -f "${path}" ]]; then
         echo "Required file not found: ${path}" >&2
         exit 1
@@ -241,6 +246,8 @@ install -m 644 "${RADIOLIB_LICENSE_FILE}" "${STAGE_DIR}/usr/share/doc/${PACKAGE_
 install -m 644 "${PIGWEED_LICENSE_FILE}" "${STAGE_DIR}/usr/share/doc/${PACKAGE_NAME}/licenses/pigweed.txt"
 install -m 644 "${FUCHSIA_STDCOMPAT_LICENSE_FILE}" \
     "${STAGE_DIR}/usr/share/doc/${PACKAGE_NAME}/licenses/fuchsia-stdcompat.txt"
+install -m 644 "${LAUNCHER_LICENSE_FILE}" \
+    "${STAGE_DIR}/usr/share/doc/${PACKAGE_NAME}/licenses/CardputerZero-launcher.txt"
 
 INSTALLED_SIZE="$(du -sk "${STAGE_DIR}/usr" | awk '{print $1}')"
 cat >"${STAGE_DIR}/DEBIAN/control" <<EOF
@@ -250,7 +257,8 @@ Section: utils
 Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: ${MAINTAINER}
-Depends: libc6, libstdc++6, libgcc-s1, udev
+Depends: libc6, libstdc++6, libgcc-s1, udev, libglib2.0-0t64 | libglib2.0-0, libfreetype6
+Suggests: applaunch-fcitx5-ime
 Installed-Size: ${INSTALLED_SIZE}
 Description: Cap LoRa-1262 application for M5CardputerZero
  LoRa SX1262 text messaging and radio diagnostics for the Cap LoRa-1262 accessory.

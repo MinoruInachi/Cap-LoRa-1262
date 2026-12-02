@@ -1,4 +1,5 @@
 #include "hal/gps_lvgl_hal.hpp"
+#include "hal/ui_fonts.hpp"
 
 #include <spdlog/spdlog.h>
 
@@ -164,6 +165,9 @@ bool lvglHalQuitRequested() noexcept
 void shutdownLvglHal()
 {
     if (!g_hal_initialized) return;
+    // FreeType fonts must go before lv_deinit() tears the FreeType cache down.
+    // No frame is rendered past this point, so labels may still point at them.
+    shutdownUiFonts();
 #if LV_USE_SDL
     spdlog::info("Cap-LoRa-1262 HAL: SDL event filter restoration begin");
     if (g_event_filter_installed) {

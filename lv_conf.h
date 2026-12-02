@@ -162,7 +162,12 @@
 /** Stack size of drawing thread.
  * NOTE: If FreeType or ThorVG is enabled, it is recommended to set it to 32KB or more.
  */
-#define LV_DRAW_THREAD_STACK_SIZE    (8 * 1024)         /**< [bytes]*/
+/* FreeType rasterizes glyphs on the draw thread and needs at least 32 KB. */
+#if defined(CAP_LORA_LVGL_USE_FREETYPE) && CAP_LORA_LVGL_USE_FREETYPE
+    #define LV_DRAW_THREAD_STACK_SIZE    (32 * 1024)        /**< [bytes]*/
+#else
+    #define LV_DRAW_THREAD_STACK_SIZE    (8 * 1024)         /**< [bytes]*/
+#endif
 
 /** Thread priority of the drawing task.
  *  Higher values mean higher priority.
@@ -1028,15 +1033,21 @@
 /** Barcode code library */
 #define LV_USE_BARCODE 0
 
-/** FreeType library */
-#define LV_USE_FREETYPE 0
+/** FreeType library
+ *  CMake enables it (CAP_LORA_LVGL_USE_FREETYPE) when Japanese support is
+ *  built, to render the CJK fallback font for Japanese text. */
+#ifndef CAP_LORA_LVGL_USE_FREETYPE
+    #define CAP_LORA_LVGL_USE_FREETYPE 0
+#endif
+#define LV_USE_FREETYPE CAP_LORA_LVGL_USE_FREETYPE
 #if LV_USE_FREETYPE
     /** Let FreeType use LVGL memory and file porting */
     #define LV_FREETYPE_USE_LVGL_PORT 0
 
     /** Cache count of glyphs in FreeType, i.e. number of glyphs that can be cached.
-     *  The higher the value, the more memory will be used. */
-    #define LV_FREETYPE_CACHE_FT_GLYPH_CNT 256
+     *  The higher the value, the more memory will be used. CJK text touches
+     *  many distinct glyphs, so keep more than the default 256. */
+    #define LV_FREETYPE_CACHE_FT_GLYPH_CNT 512
 #endif
 
 /** Built-in TTF decoder */

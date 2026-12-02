@@ -5,7 +5,8 @@ into the Cap LoRa-1262 accessory.
 
 ## Features
 
-- Send and receive LoRa text messages
+- Send and receive LoRa text messages, including Japanese text
+- Type Japanese with fcitx5, the same input method the CardputerZero launcher uses
 - Show radio status, RSSI/SNR, SPI probe results, and initialization diagnostics
 - Use an SDL desktop display for UI development without Cap hardware
 
@@ -23,6 +24,15 @@ Pigweed's `pw_spi_linux`, `pw_i2c_linux`, and `pw_digital_io_linux` Linux
 userspace drivers (with their Pigweed dependencies) into the binary; SDL builds
 do not use Pigweed.
 SDL builds require SDL2 development files.
+
+The bootstrap script also fetches the CardputerZero launcher (`launcher`,
+`feature/jpinput` branch). Device builds compile only its fcitx5 D-Bus client
+and key helpers, for Japanese input. Japanese support also needs FreeType
+(`libfreetype-dev`) in every build, and GLib/GIO (`libglib2.0-dev`) in device
+builds. `CAP_LORA_JAPANESE_INPUT` (default `AUTO`) turns it on when these are
+found; set it to `ON` to make missing ones an error, or `OFF` to build without
+Japanese support. Debian packages are always built with `ON`. The fcitx5 bridge
+test also needs `dbus-run-session` (`dbus-daemon`).
 
 ## Build
 
@@ -112,6 +122,40 @@ Key controls:
 - `Ctrl+C`/`Ctrl+V`: copy the selected message or paste into the editor
 - `Fn+H` (`H` on desktop): open Help; Esc closes it
 - Esc: close a dialog or exit
+
+### Japanese input
+
+Japanese input uses fcitx5 with mozc, anthy, or skk, set up on the device for
+the launcher's Japanese input (`applaunch-fcitx5-*` packages; see the launcher's
+`docs/ime-fcitx5.ja.md`). The app runs as a separate process and opens its own
+fcitx5 input context on the session bus.
+
+- In the message editor, `Ctrl+Space` switches between Japanese and direct
+  input. A badge in the top right shows the mode (`あ` or `A`).
+- Type romaji. The unconverted text and the candidates appear at the bottom of
+  the screen. Space converts and picks the next candidate, Enter confirms, Esc
+  cancels, and Backspace deletes. With nothing being converted, Enter sends the
+  message and Esc closes the editor, as before.
+- In Japanese mode, typing on the message list opens the editor with that key as
+  the first key of the composition.
+- Nicknames stay ASCII, so Japanese input is off in the nickname editor.
+- Messages are limited in bytes (116, or 107 when replying), and a Japanese
+  character takes 3 bytes, so a message holds about 38 Japanese characters.
+- The launcher setting Settings > Keyboard > Japanese Input also applies to this
+  app, read when the app starts. If fcitx5 is not running, keys go straight to
+  the app.
+
+Japanese text, both received and typed, is drawn with the Noto Sans CJK font
+installed by APPLaunch (`/usr/share/APPLaunch/share/font/NotoSansCJK-Regular.ttc`),
+or by `fonts-noto-cjk` on a desktop. Without the font, Japanese characters are
+shown as boxes. The SDL build shows Japanese text but has no Japanese input.
+
+| Variable | Purpose |
+| --- | --- |
+| `CAP_LORA_CJK_FONT` | Path of the CJK font to use instead of the default locations |
+| `CP0_IME` | `0` turns Japanese input off, overriding the launcher setting |
+| `CP0_IME_KEY_TIMEOUT_MS` | How long to wait for fcitx5 to answer each key (default 800 ms, 50 to 10000) |
+| `CP0_IME_BADGE` | `0` hides the input mode badge |
 
 The SDL build displays the complete LoRa UI and uses a simulated backend for
 initialization, send, and receive/echo testing. It does not access SPI, GPIO,

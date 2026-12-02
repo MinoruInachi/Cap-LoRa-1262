@@ -244,6 +244,11 @@ void GpsKeypad::setKeyCallback(KeyCallback callback)
     _key_callback = std::move(callback);
 }
 
+void GpsKeypad::setRawKeyFilter(RawKeyFilter filter)
+{
+    _raw_key_filter = std::move(filter);
+}
+
 void GpsKeypad::readCb(lv_indev_t* indev, lv_indev_data_t* data)
 {
     auto* keypad = static_cast<GpsKeypad*>(lv_indev_get_user_data(indev));
@@ -301,6 +306,7 @@ void GpsKeypad::pushKeyEvent(uint16_t code, int32_t value)
         } else {
             _right_shift_pressed = value == 1;
         }
+        if (_raw_key_filter) (void)_raw_key_filter(code, 0, value == 1, modifiers());
         return;
     }
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) {
@@ -309,11 +315,15 @@ void GpsKeypad::pushKeyEvent(uint16_t code, int32_t value)
         } else {
             _right_ctrl_pressed = value == 1;
         }
+        if (_raw_key_filter) (void)_raw_key_filter(code, 0, value == 1, modifiers());
         return;
     }
 #endif
 
     uint32_t key = translateKey(code);
+    // The input method sees the key before Ctrl shortcuts are rewritten, so
+    // Ctrl+Space (its toggle) and keys it consumes never reach the app.
+    if (_raw_key_filter && _raw_key_filter(code, key, value == 1, modifiers())) return;
 #if !LV_USE_SDL && defined(__linux__)
     const bool control_pressed = _left_ctrl_pressed || _right_ctrl_pressed;
     if (control_pressed && code == KEY_C)
@@ -526,6 +536,14 @@ uint32_t GpsKeypad::translateKey(uint16_t code) const
 bool GpsKeypad::shiftPressed() const
 {
     return _left_shift_pressed || _right_shift_pressed;
+}
+
+uint32_t GpsKeypad::modifiers() const
+{
+    uint32_t mods = 0;
+    if (shiftPressed()) mods |= kKeyModShift;
+    if (_left_ctrl_pressed || _right_ctrl_pressed) mods |= kKeyModCtrl;
+    return mods;
 }
 
 const char* GpsKeypad::keyUtf8(uint32_t key) const

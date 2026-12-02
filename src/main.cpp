@@ -1,5 +1,6 @@
 #include "core/lora_app.hpp"
 #include "hal/gps_lvgl_hal.hpp"
+#include "hal/ui_fonts.hpp"
 #include "input/gps_keypad.hpp"
 
 #include <core/hal/hal.hpp>
@@ -82,6 +83,7 @@ int main()
         return 1;
     }
 
+    cap_gps::initUiFonts();
     spdlog::info("Cap-LoRa-1262: display {}x{}", static_cast<int>(lv_display_get_horizontal_resolution(display)),
                  static_cast<int>(lv_display_get_vertical_resolution(display)));
     smooth_ui_toolkit::ui_hal::on_get_tick([]() { return lv_tick_get(); });
@@ -96,6 +98,9 @@ int main()
         cap_gps::GpsKeypad keypad;
         keypad.setKeyCallback(
             [&app](uint32_t key, const char* utf8, bool pressed) { return app.onLvglKeyState(key, utf8, pressed); });
+        keypad.setRawKeyFilter([&app](uint16_t code, uint32_t key, bool pressed, uint32_t modifiers) {
+            return app.onRawKey(code, key, pressed, modifiers);
+        });
         if (!keypad.openDefault()) {
             spdlog::error("Cap-LoRa-1262: no usable keyboard input device; aborting startup");
             keypad.close();

@@ -23,5 +23,10 @@
         "url": "https://github.com/dianjixz/pigweed.git",
         "path": "dependencies/pigweed",
         "revision": "9cffd077bfd5ff308af538026eb8857105be7676"
+    },
+    {
+        "url": "https://github.com/MinoruInachi/launcher.git",
+        "path": "dependencies/launcher",
+        "revision": "034424337bb2ffc9b111335b60dd4f4692d90534"
     }
 ]

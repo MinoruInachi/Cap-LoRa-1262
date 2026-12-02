@@ -6,6 +6,8 @@
 
 #include "lora_screen.hpp"
 
+#include "input/lora_ime.hpp"
+
 namespace lora_app_detail {
 
 constexpr lv_coord_t kScreenWidth         = 320;
@@ -120,7 +122,7 @@ lv_obj_t *LoraScreen::make_label(lv_obj_t *parent, const char *text, lv_coord_t 
     lv_label_set_text(label, text ? text : "");
     lv_obj_set_pos(label, x, y);
     lv_obj_set_size(label, width, height);
-    lv_obj_set_style_text_font(label, font ? font : &lv_font_montserrat_12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(label, font ? font : cap_gps::uiFont(12), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(label, color, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(label, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(label, align, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -292,20 +294,20 @@ void LoraScreen::configure_editor_layout()
         lv_label_set_text(send_title_label_, "New Nickname");
         lv_obj_set_pos(send_title_label_, 8, 3);
         lv_obj_set_size(send_title_label_, 150, 12);
-        lv_obj_set_style_text_font(send_title_label_, &lv_font_montserrat_10, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_font(send_title_label_, cap_gps::uiFont(10), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_text_align(send_title_label_, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_pos(send_input_bubble_, 8, 17);
         lv_obj_set_size(send_input_bubble_, 288, 28);
         lv_obj_set_style_radius(send_input_bubble_, 6, LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_pos(send_input_label_, 6, 6);
         lv_obj_set_size(send_input_label_, 276, LV_SIZE_CONTENT);
-        lv_obj_set_style_text_font(send_input_label_, &lv_font_montserrat_12, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_font(send_input_label_, cap_gps::uiFont(12), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_pos(send_status_label_, 92, 52);
         lv_obj_set_size(send_status_label_, 108, 11);
-        lv_obj_set_style_text_font(send_status_label_, &lv_font_montserrat_10, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_font(send_status_label_, cap_gps::uiFont(10), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_text_align(send_status_label_, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-        configure_button(send_cancel_button_, 8, 48, 80, 17, "ESC: Cancel", &lv_font_montserrat_10);
-        configure_button(send_confirm_button_, 204, 48, 92, 17, "Enter: Save", &lv_font_montserrat_10);
+        configure_button(send_cancel_button_, 8, 48, 80, 17, "ESC: Cancel", cap_gps::uiFont(10));
+        configure_button(send_confirm_button_, 204, 48, 92, 17, "Enter: Save", cap_gps::uiFont(10));
         return;
     }
 
@@ -316,23 +318,23 @@ void LoraScreen::configure_editor_layout()
     lv_label_set_text(send_title_label_, model_.reply_to().empty() ? "New Message" : "Reply Message");
     lv_obj_set_pos(send_title_label_, 0, 0);
     lv_obj_set_size(send_title_label_, 320, 18);
-    lv_obj_set_style_text_font(send_title_label_, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(send_title_label_, cap_gps::uiFont(14), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(send_title_label_, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_pos(send_input_bubble_, 17, lora_app_detail::kSendInputTop);
     lv_obj_set_size(send_input_bubble_, 286, lora_app_detail::kSendInputHeight);
     lv_obj_set_style_radius(send_input_bubble_, 8, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_pos(send_input_label_, 10, lora_app_detail::kSendInputTextTop);
     lv_obj_set_size(send_input_label_, 266, LV_SIZE_CONTENT);
-    lv_obj_set_style_text_font(send_input_label_, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(send_input_label_, cap_gps::uiFont(14), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_pos(send_status_label_, 17 + 10,
                    lora_app_detail::kSendInputTop + lora_app_detail::kSendInputStatusY);
     lv_obj_set_size(send_status_label_, 266, lora_app_detail::kSendInputStatusHeight);
-    lv_obj_set_style_text_font(send_status_label_, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(send_status_label_, cap_gps::uiFont(14), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(send_status_label_, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
     configure_button(send_cancel_button_, 17, lora_app_detail::kSendActionButtonY, 110,
-                     lora_app_detail::kSendActionButtonHeight, "ESC: Cancel", &lv_font_montserrat_14);
+                     lora_app_detail::kSendActionButtonHeight, "ESC: Cancel", cap_gps::uiFont(14));
     configure_button(send_confirm_button_, 203, lora_app_detail::kSendActionButtonY, 100,
-                     lora_app_detail::kSendActionButtonHeight, "Enter: Send", &lv_font_montserrat_14);
+                     lora_app_detail::kSendActionButtonHeight, "Enter: Send", cap_gps::uiFont(14));
 }
 
 void LoraScreen::update_send_content()
@@ -356,7 +358,9 @@ void LoraScreen::update_send_cursor()
     if (!send_cursor_label_ || !send_input_label_) return;
     lv_obj_update_layout(send_input_label_);
     lv_point_t position{};
-    lv_label_get_letter_pos(send_input_label_, model_.cursor_position(), &position);
+    // The model keeps a byte offset; LVGL labels address letters (code points).
+    lv_label_get_letter_pos(send_input_label_, lora_utf8::letter_index(model_.tx_input(), model_.cursor_position()),
+                            &position);
     const bool nickname = model_.editor_mode() == LoraEditorMode::NICKNAME;
     const lv_coord_t text_top = nickname ? 6 : lora_app_detail::kSendInputTextTop;
     const lv_coord_t cursor_height = nickname ? 14 : lora_app_detail::kSendCursorHeight;
@@ -384,11 +388,13 @@ void LoraScreen::move_send_cursor_vertical(int direction)
 {
     if (!send_input_label_ || direction == 0) return;
     lv_point_t position{};
-    lv_label_get_letter_pos(send_input_label_, model_.cursor_position(), &position);
+    lv_label_get_letter_pos(send_input_label_, lora_utf8::letter_index(model_.tx_input(), model_.cursor_position()),
+                            &position);
     const lv_coord_t line_height = lv_font_get_line_height(lv_obj_get_style_text_font(send_input_label_, LV_PART_MAIN));
     const lv_coord_t line_step = line_height + lv_obj_get_style_text_line_space(send_input_label_, LV_PART_MAIN);
     position.y += direction * line_step + line_height / 2;
-    const uint32_t target = lv_label_get_letter_on(send_input_label_, &position, false);
+    const uint32_t letter = lv_label_get_letter_on(send_input_label_, &position, false);
+    const size_t target   = lora_utf8::byte_offset(model_.tx_input(), letter);
     if (target != model_.cursor_position()) model_.set_cursor_position(target);
 }
 
@@ -426,14 +432,14 @@ void LoraScreen::show_message_notice(const char *text)
     if (!messages_title_) return;
     cancel_message_title_animation();
     lv_point_t text_size{};
-    lv_text_get_size(&text_size, text ? text : "", &lv_font_montserrat_18, 0, 0,
+    lv_text_get_size(&text_size, text ? text : "", cap_gps::uiFont(18), 0, 0,
                      lora_app_detail::kScreenWidth, LV_TEXT_FLAG_NONE);
     lv_obj_t *label = lv_obj_get_child(messages_title_, 0);
     if (label) {
         lv_label_set_text(label, text ? text : "");
         lv_obj_set_pos(label, 0, 0);
         lv_obj_set_size(label, text_size.x, text_size.y);
-        lv_obj_set_style_text_font(label, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_font(label, cap_gps::uiFont(18), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_text_color(label, lv_color_hex(lora_app_detail::kClipboardNoticeColor),
                                     LV_PART_MAIN | LV_STATE_DEFAULT);
     }
@@ -625,9 +631,9 @@ void LoraScreen::create_help_view()
                             lv_color_hex(0x000000), LV_OPA_COVER, 0);
     if (!help_view_) return;
     lv_obj_add_event_cb(help_view_, static_owned_obj_delete_cb, LV_EVENT_DELETE, this);
-    make_label(help_view_, "ESC:Close", 8, 2, 130, 22, &lv_font_montserrat_14, lv_color_hex(0xF2C94C),
+    make_label(help_view_, "ESC:Close", 8, 2, 130, 22, cap_gps::uiFont(14), lv_color_hex(0xF2C94C),
                LV_TEXT_ALIGN_LEFT);
-    make_label(help_view_, "Help", 130, 2, 60, 22, &lv_font_montserrat_18, lv_color_hex(0x4778B8),
+    make_label(help_view_, "Help", 130, 2, 60, 22, cap_gps::uiFont(18), lv_color_hex(0x4778B8),
                LV_TEXT_ALIGN_CENTER);
     help_content_ = make_plain_container(help_view_, 0, 26, lora_app_detail::kScreenWidth,
                                          lora_app_detail::kScreenHeight - 26);
@@ -640,19 +646,23 @@ void LoraScreen::create_help_view()
     lv_obj_set_style_bg_color(help_content_, lv_color_hex(0x4E5157), LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(help_content_, LV_OPA_COVER, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(help_content_, lora_app_detail::kInfoScrollbarWidth / 2, LV_PART_SCROLLBAR);
-    make_label(help_content_,
-               "Cap LoRa-1262 sends group messages over LoRa. Devices must use matching radio settings.\n\n"
-               "Chat\nType or Enter: new message\nZ / C: switch pages\n"
-               "F / X or Up / Down: select a message\nEsc: clear selection\nEnter: reply to selection\n"
-               "Ctrl + C: copy selected message\n\n"
-               "Editor\nEnter: send or save\nEsc: cancel\nFn + arrows: move cursor\nFn + N: end of text\n"
-               "Ctrl + V: paste copied text\n\n"
-               "Info\nView radio and link details. Up / Down: scroll. Enter: change nickname (10 bytes max). "
-               "S: select a radio region.\n\n"
-               "Messages: 116 bytes max, or 107 bytes when replying.\n\n"
-               "Sending or failed messages can be copied, but not replied to.\n\n"
-               "Fn + H: open Help\nUp / Down: scroll Help",
-               8, 0, 296, LV_SIZE_CONTENT, &lv_font_montserrat_14, lv_color_hex(0xE4E4E4), LV_TEXT_ALIGN_LEFT);
+    const std::string help_text =
+        std::string("Cap LoRa-1262 sends group messages over LoRa. Devices must use matching radio settings.\n\n"
+                    "Chat\nType or Enter: new message\nZ / C: switch pages\n"
+                    "F / X or Up / Down: select a message\nEsc: clear selection\nEnter: reply to selection\n"
+                    "Ctrl + C: copy selected message\n\n"
+                    "Editor\nEnter: send or save\nEsc: cancel\nFn + arrows: move cursor\nFn + N: end of text\n"
+                    "Ctrl + V: paste copied text\n") +
+        (cap_gps::LoraIme::supported()
+             ? "Ctrl + Space: Japanese input on / off (fcitx5). Space: convert, Enter: confirm.\n"
+             : "") +
+        "\nInfo\nView radio and link details. Up / Down: scroll. Enter: change nickname (10 bytes max). "
+        "S: select a radio region.\n\n"
+        "Messages: 116 bytes max, or 107 bytes when replying. Japanese characters take 3 bytes each.\n\n"
+        "Sending or failed messages can be copied, but not replied to.\n\n"
+        "Fn + H: open Help\nUp / Down: scroll Help";
+    make_label(help_content_, help_text.c_str(), 8, 0, 296, LV_SIZE_CONTENT, cap_gps::uiFont(14),
+               lv_color_hex(0xE4E4E4), LV_TEXT_ALIGN_LEFT);
     set_visible(help_view_, false);
 }
 
@@ -675,14 +685,14 @@ void LoraScreen::create_messages_view()
     lv_obj_set_scroll_dir(message_list_, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(message_list_, LV_SCROLLBAR_MODE_OFF);
 
-    empty_message_label_      = make_label(messages_view_, "No messages yet", 0, 50, 320, 16, &lv_font_montserrat_12,
+    empty_message_label_      = make_label(messages_view_, "No messages yet", 0, 50, 320, 16, cap_gps::uiFont(12),
                                            lv_color_hex(0xB2B2B2), LV_TEXT_ALIGN_CENTER);
     empty_message_hint_label_ = make_label(messages_view_, "Type anything to send", 0, 68, 320, 16,
-                                           &lv_font_montserrat_12, lv_color_hex(0x5FE492), LV_TEXT_ALIGN_CENTER);
+                                           cap_gps::uiFont(12), lv_color_hex(0x5FE492), LV_TEXT_ALIGN_CENTER);
     messages_title_           = make_panel(messages_view_, 108, lora_app_detail::kMessageTitleShownY, 104, 28,
                                            lv_color_hex(0x0B0C0E), LV_OPA_COVER, 8);
     if (messages_title_)
-        make_label(messages_title_, "Messages", 0, 8, 104, 18, &lv_font_montserrat_14, lv_color_hex(0xE4E4E4),
+        make_label(messages_title_, "Messages", 0, 8, 104, 18, cap_gps::uiFont(14), lv_color_hex(0xE4E4E4),
                    LV_TEXT_ALIGN_CENTER);
 }
 
@@ -691,7 +701,7 @@ void LoraScreen::create_info_view()
     info_view_ = make_plain_container(page_root_, 0, 0, lora_app_detail::kScreenWidth, lora_app_detail::kScreenHeight);
     if (!info_view_) return;
     lv_obj_add_event_cb(info_view_, static_owned_obj_delete_cb, LV_EVENT_DELETE, this);
-    make_label(info_view_, "LoRa Info", 0, 0, 320, 18, &lv_font_montserrat_14, lv_color_hex(0xE4E4E4),
+    make_label(info_view_, "LoRa Info", 0, 0, 320, 18, cap_gps::uiFont(14), lv_color_hex(0xE4E4E4),
                LV_TEXT_ALIGN_CENTER);
     info_radio_settings_ = make_action_button(info_view_, 206, 0, 109, "S: Settings", lv_color_hex(0x272727),
                                              lv_color_hex(0xFED40D), radio_dialog_click_cb);
@@ -701,7 +711,7 @@ void LoraScreen::create_info_view()
     }
     info_status_dot_ = make_panel(info_view_, 8, 27, 6, 6, lv_color_hex(0x69AD80), LV_OPA_COVER, LV_RADIUS_CIRCLE);
     info_status_label_ =
-        make_label(info_view_, "", 20, 22, 160, 18, &lv_font_montserrat_14, lv_color_hex(0xDDE0E4), LV_TEXT_ALIGN_LEFT);
+        make_label(info_view_, "", 20, 22, 160, 18, cap_gps::uiFont(14), lv_color_hex(0xDDE0E4), LV_TEXT_ALIGN_LEFT);
     info_change_name_button_ = make_action_button(info_view_, 188, 20, 132, "Enter: Nickname", lv_color_hex(0xFED40D),
                                                    lv_color_hex(0x5E4D00), &LoraScreen::static_nickname_button_cb);
     if (info_change_name_button_) {
@@ -717,7 +727,7 @@ void LoraScreen::create_info_view()
                LV_OPA_COVER, 0);
     info_stats_label_ = make_label(info_view_, "", 8, lora_app_detail::kInfoStatsY,
                                    lora_app_detail::kInfoTableWidth, lora_app_detail::kInfoRowHeight,
-                                   &lv_font_montserrat_14, lv_color_hex(0x777B82), LV_TEXT_ALIGN_LEFT);
+                                   cap_gps::uiFont(14), lv_color_hex(0x777B82), LV_TEXT_ALIGN_LEFT);
     if (info_stats_label_) lv_label_set_long_mode(info_stats_label_, LV_LABEL_LONG_DOT);
 
     info_table_ = make_plain_container(info_view_, 0, lora_app_detail::kInfoTableY, lora_app_detail::kScreenWidth,
@@ -743,12 +753,12 @@ void LoraScreen::create_info_view()
     for (std::size_t index = 0; index < INFO_ROW_COUNT; ++index) {
         const lv_coord_t y = static_cast<lv_coord_t>(index) * lora_app_detail::kInfoRowHeight;
         lv_obj_t *caption = make_label(info_table_content_, captions[index], 0, y, lora_app_detail::kInfoLabelWidth,
-                                       lora_app_detail::kInfoRowHeight, &lv_font_montserrat_14,
+                                       lora_app_detail::kInfoRowHeight, cap_gps::uiFont(14),
                                        lv_color_hex(0x777B82), LV_TEXT_ALIGN_CENTER);
         if (caption) lv_label_set_long_mode(caption, LV_LABEL_LONG_DOT);
         info_value_labels_[index] = make_label(info_table_content_, "", lora_app_detail::kInfoLabelWidth, y,
                                                lora_app_detail::kInfoValueWidth, lora_app_detail::kInfoRowHeight,
-                                               &lv_font_montserrat_14, lv_color_hex(0xDDE0E4), LV_TEXT_ALIGN_CENTER);
+                                               cap_gps::uiFont(14), lv_color_hex(0xDDE0E4), LV_TEXT_ALIGN_CENTER);
         if (info_value_labels_[index]) lv_label_set_long_mode(info_value_labels_[index], LV_LABEL_LONG_DOT);
         if (index > 0)
             make_panel(info_table_content_, 0, y, lora_app_detail::kInfoTableWidth, 1,
@@ -764,12 +774,12 @@ void LoraScreen::create_send_view()
                                       lora_app_detail::kScreenHeight);
     if (!send_view_) return;
     lv_obj_add_event_cb(send_view_, static_owned_obj_delete_cb, LV_EVENT_DELETE, this);
-    send_title_label_ = make_label(send_view_, "New Message", 0, 0, 320, 18, &lv_font_montserrat_14,
+    send_title_label_ = make_label(send_view_, "New Message", 0, 0, 320, 18, cap_gps::uiFont(14),
                                    lv_color_hex(0xE4E4E4), LV_TEXT_ALIGN_CENTER);
     send_input_bubble_ = make_panel(send_view_, 17, lora_app_detail::kSendInputTop, 286,
                                     lora_app_detail::kSendInputHeight, lv_color_hex(0x555555), LV_OPA_COVER, 8);
     send_input_label_  = make_label(send_input_bubble_, "", 10, lora_app_detail::kSendInputTextTop, 266,
-                                    LV_SIZE_CONTENT, &lv_font_montserrat_14,
+                                    LV_SIZE_CONTENT, cap_gps::uiFont(14),
                                     lv_color_hex(0xFFFFFF), LV_TEXT_ALIGN_LEFT);
     if (send_input_label_)
         lv_obj_set_style_text_letter_space(send_input_label_, lora_app_detail::kSendInputLetterGap,
@@ -780,7 +790,7 @@ void LoraScreen::create_send_view()
                                     lv_color_hex(lora_app_detail::kSendCursorColor), LV_OPA_COVER, 0);
     send_status_label_ = make_label(send_view_, "", 17 + 10,
                                     lora_app_detail::kSendInputTop + lora_app_detail::kSendInputStatusY,
-                                    266, lora_app_detail::kSendInputStatusHeight, &lv_font_montserrat_14,
+                                    266, lora_app_detail::kSendInputStatusHeight, cap_gps::uiFont(14),
                                     lv_color_hex(0xFED40D), LV_TEXT_ALIGN_RIGHT);
     set_visible(send_status_label_, false);
     send_cancel_button_  = make_action_button(send_view_, 17, lora_app_detail::kSendActionButtonY, 110, "ESC: Cancel",
@@ -801,7 +811,7 @@ lv_obj_t *LoraScreen::make_action_button(lv_obj_t *parent, lv_coord_t x, lv_coor
     if (!button) return nullptr;
     lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, this);
-    lv_obj_t *label = make_label(button, text, 0, 0, LV_SIZE_CONTENT, LV_SIZE_CONTENT, &lv_font_montserrat_14,
+    lv_obj_t *label = make_label(button, text, 0, 0, LV_SIZE_CONTENT, LV_SIZE_CONTENT, cap_gps::uiFont(14),
                                  foreground, LV_TEXT_ALIGN_CENTER);
     if (label) lv_obj_center(label);
     return button;
@@ -1035,7 +1045,7 @@ lv_obj_t *LoraScreen::append_message_row(const LoraChatMessage &message, bool se
     static constexpr int32_t MAX_TEXT_WIDTH     = 224;
     static constexpr int32_t MAX_BUBBLE_WIDTH   = 244;
     lv_point_t text_size{};
-    lv_text_get_size(&text_size, message.text.c_str(), &lv_font_montserrat_12, 0, 0, MAX_TEXT_WIDTH, LV_TEXT_FLAG_NONE);
+    lv_text_get_size(&text_size, message.text.c_str(), cap_gps::uiFont(12), 0, 0, MAX_TEXT_WIDTH, LV_TEXT_FLAG_NONE);
     int32_t content_width = text_size.x;
     std::string reply_preview;
     std::string rendered_reply_preview;
@@ -1045,13 +1055,13 @@ lv_obj_t *LoraScreen::append_message_row(const LoraChatMessage &message, bool se
         rendered_reply_preview = std::string{"Reply: "} + lora_app_detail::kReplyNicknameRecolorTag + sender + "# " +
                                  message.reply_to;
         lv_point_t reply_size{};
-        lv_text_get_size(&reply_size, reply_preview.c_str(), &lv_font_montserrat_10, 0, 0, MAX_TEXT_WIDTH,
+        lv_text_get_size(&reply_size, reply_preview.c_str(), cap_gps::uiFont(10), 0, 0, MAX_TEXT_WIDTH,
                          LV_TEXT_FLAG_NONE);
         content_width = std::max(content_width, reply_size.x);
     }
     if (metadata[0]) {
         lv_point_t metadata_size{};
-        lv_text_get_size(&metadata_size, metadata, &lv_font_montserrat_10, 0, 0, MAX_TEXT_WIDTH, LV_TEXT_FLAG_NONE);
+        lv_text_get_size(&metadata_size, metadata, cap_gps::uiFont(10), 0, 0, MAX_TEXT_WIDTH, LV_TEXT_FLAG_NONE);
         content_width = std::max(content_width, metadata_size.x);
     }
     int32_t bubble_width =
@@ -1089,7 +1099,7 @@ lv_obj_t *LoraScreen::append_message_row(const LoraChatMessage &message, bool se
         const lv_coord_t quote_width = bubble_width - HORIZONTAL_PADDING * 2;
         const lv_coord_t quote_text_width = quote_width - 10;
         lv_point_t quote_text_size{};
-        lv_text_get_size(&quote_text_size, reply_preview.c_str(), &lv_font_montserrat_10, 0, 0, quote_text_width,
+        lv_text_get_size(&quote_text_size, reply_preview.c_str(), cap_gps::uiFont(10), 0, 0, quote_text_width,
                          LV_TEXT_FLAG_NONE);
         const lv_coord_t quote_height = quote_text_size.y + 6;
         const lv_color_t quote_color = message.outgoing ? lv_color_hex(0x2D6B46) : lv_color_hex(0xA9A9A9);
@@ -1099,20 +1109,20 @@ lv_obj_t *LoraScreen::append_message_row(const LoraChatMessage &message, bool se
                        message.outgoing ? lv_color_hex(0xB9F2CE) : lv_color_hex(0x555555), LV_OPA_COVER, 1);
             lv_obj_t *reply_label =
                 make_label(quote, rendered_reply_preview.c_str(), 8, 3, quote_text_width, quote_text_size.y,
-                           &lv_font_montserrat_10,
+                           cap_gps::uiFont(10),
                            message.outgoing ? lv_color_hex(0xE7FFF0) : lv_color_hex(0x252525), LV_TEXT_ALIGN_LEFT);
             if (reply_label) lv_label_set_recolor(reply_label, true);
         }
     }
     make_label(bubble, message.text.c_str(), 0, 0, bubble_width - HORIZONTAL_PADDING * 2, LV_SIZE_CONTENT,
-               &lv_font_montserrat_12, lv_color_hex(0x000000), LV_TEXT_ALIGN_LEFT);
+               cap_gps::uiFont(12), lv_color_hex(0x000000), LV_TEXT_ALIGN_LEFT);
     if (metadata[0]) {
         std::string rendered_metadata{metadata};
         if (!message.outgoing && !message.sender_name.empty())
             rendered_metadata = std::string{"From "} + lora_app_detail::kNicknameRecolorTag + message.sender_name + '#';
         lv_obj_t *metadata_label =
             make_label(bubble, rendered_metadata.c_str(), 0, 0, bubble_width - HORIZONTAL_PADDING * 2, LV_SIZE_CONTENT,
-                       &lv_font_montserrat_10, lv_color_hex(0x7E7E7E), LV_TEXT_ALIGN_RIGHT);
+                       cap_gps::uiFont(10), lv_color_hex(0x7E7E7E), LV_TEXT_ALIGN_RIGHT);
         if (metadata_label) lv_label_set_recolor(metadata_label, !message.outgoing && !message.sender_name.empty());
     }
     return row;

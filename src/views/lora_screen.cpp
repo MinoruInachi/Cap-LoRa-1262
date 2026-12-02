@@ -186,7 +186,7 @@ bool LoraScreen::handleKey(uint32_t key)
     if (exit_requested_) return true;
     if (!app_active_) return false;
     if (radio_dialog_ != RadioDialog::None) return handle_radio_dialog_key(key);
-    const bool help_visible = help_view_ && !lv_obj_has_flag(help_view_, LV_OBJ_FLAG_HIDDEN);
+    const bool help_visible = help_shown();
     // SDL delivers H as text; the Cardputer's Fn+H arrives as KeyCommand::Help.
     if (lora_app_detail::is_desktop_help_key(key, model_.editor_mode(), help_visible, LV_USE_SDL)) {
         if (desktop_help_pressed_) return true;
@@ -239,6 +239,51 @@ bool LoraScreen::handleKey(uint32_t key)
     }
     const LoraView input_view = model_.editor_mode() == LoraEditorMode::NONE ? model_.view() : LoraView::SEND;
     return handle_key(lora_app_detail::normalize_lora_key(key, input_view));
+}
+
+bool LoraScreen::help_shown() const
+{
+    return help_view_ && !lv_obj_has_flag(help_view_, LV_OBJ_FLAG_HIDDEN);
+}
+
+// Mirrors the handleKey() path that ends in open_send_view(key): a printable
+// key on the message list with the radio ready and nothing selected or open.
+bool LoraScreen::composer_opens_on_key(uint32_t key) const
+{
+    if (!app_active_ || exit_requested_ || radio_dialog_ != RadioDialog::None || help_shown()) return false;
+    if (model_.editor_mode() != LoraEditorMode::NONE || model_.view() != LoraView::MESSAGES ||
+        model_.selected_message_index())
+        return false;
+    if (initialization_pending_ || !lora_info_.hw_ready) return false;
+    if (lora_app_detail::is_desktop_help_key(key, model_.editor_mode(), false, LV_USE_SDL)) return false;
+    const uint32_t normalized = lora_app_detail::normalize_lora_key(key, LoraView::MESSAGES);
+    return lora_app_detail::is_printable_ascii(normalized) && normalized != 'z' && normalized != 'Z' &&
+           normalized != 'c' && normalized != 'C';
+}
+
+bool LoraScreen::textInputActive() const
+{
+    return app_active_ && !exit_requested_ && radio_dialog_ == RadioDialog::None && !help_shown() &&
+           model_.editor_mode() == LoraEditorMode::MESSAGE;
+}
+
+bool LoraScreen::beginComposeForKey(uint32_t key)
+{
+    if (!composer_opens_on_key(key)) return false;
+    clear_clipboard_notice();
+    open_send_view(0);
+    return true;
+}
+
+void LoraScreen::insertText(const std::string &text)
+{
+    if (!textInputActive() || text.empty()) return;
+    const size_t before = model_.tx_input().size();
+    const bool inserted = model_.insert_text(text);
+    // The model clears the status on a partial insert; a commit that did not
+    // fit completely must still tell the user why text is missing.
+    if (inserted && model_.tx_input().size() - before < text.size()) model_.set_send_status("Message is too long");
+    update_send_content();
 }
 
 void LoraScreen::init_lora()

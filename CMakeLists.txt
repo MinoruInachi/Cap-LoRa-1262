@@ -6,6 +6,12 @@ option(CAP_LORA_USE_SDL "Use LVGL's SDL backend for desktop development" ON)
 option(BUILD_TESTING "Build Cap-LoRa-1262 tests" OFF)
 set(CAP_LORA_BIN_NAME "Cap-LoRa-1262" CACHE STRING "Output executable name")
 set(CAP_LORA_DEPS_DIR "${CMAKE_CURRENT_LIST_DIR}/dependencies" CACHE PATH "Third-party source directory")
+# Japanese text: a CJK fallback font through FreeType (every build) and, in
+# device builds, Japanese input through fcitx5 using the launcher's D-Bus
+# client. AUTO enables it when freetype2 (and gio-2.0 for device builds) are
+# found; ON makes a missing dependency an error.
+set(CAP_LORA_JAPANESE_INPUT "AUTO" CACHE STRING "Japanese text rendering and fcitx5 input: AUTO, ON or OFF")
+set_property(CACHE CAP_LORA_JAPANESE_INPUT PROPERTY STRINGS AUTO ON OFF)
 
 if(CAP_LORA_USE_SDL)
     set(CAP_LORA_DEFAULT_OUTPUT_DIR "${CMAKE_CURRENT_LIST_DIR}/dist/sdl")
@@ -37,6 +43,8 @@ set(CAP_LORA_SPDLOG_DIR "${CAP_LORA_DEPS_DIR}/spdlog")
 set(CAP_LORA_SMOOTH_UI_DIR "${CAP_LORA_DEPS_DIR}/smooth_ui_toolkit")
 set(CAP_LORA_RADIOLIB_DIR "${CAP_LORA_DEPS_DIR}/RadioLib" CACHE PATH "RadioLib source directory")
 set(CAP_LORA_PIGWEED_DIR "${CAP_LORA_DEPS_DIR}/pigweed" CACHE PATH "Pigweed source directory")
+set(CAP_LORA_LAUNCHER_DIR "${CAP_LORA_DEPS_DIR}/launcher" CACHE PATH "CardputerZero launcher source directory")
+set(CAP_LORA_LAUNCHER_IME_DIR "${CAP_LORA_LAUNCHER_DIR}/ext_components/cp0_lvgl")
 set(CAP_LORA_SYSTEM_LIBS ${CMAKE_DL_LIBS})
 
 if(UNIX AND NOT APPLE)
@@ -54,6 +62,46 @@ endforeach()
 
 find_package(Threads REQUIRED)
 find_package(PkgConfig QUIET)
+
+set(CAP_LORA_JP_ENABLED OFF)
+if(NOT CAP_LORA_JAPANESE_INPUT MATCHES "^(AUTO|ON|OFF)$")
+    message(FATAL_ERROR "CAP_LORA_JAPANESE_INPUT must be AUTO, ON or OFF.")
+endif()
+if(NOT CAP_LORA_JAPANESE_INPUT STREQUAL "OFF")
+    set(cap_lora_jp_missing "")
+    if(PkgConfig_FOUND)
+        pkg_check_modules(CAP_LORA_FREETYPE QUIET IMPORTED_TARGET freetype2)
+        if(NOT CAP_LORA_USE_SDL)
+            pkg_check_modules(CAP_LORA_GIO QUIET IMPORTED_TARGET gio-2.0)
+        endif()
+    endif()
+    if(NOT CAP_LORA_FREETYPE_FOUND)
+        list(APPEND cap_lora_jp_missing "freetype2 (libfreetype-dev)")
+    endif()
+    if(NOT CAP_LORA_USE_SDL)
+        if(NOT CAP_LORA_GIO_FOUND)
+            list(APPEND cap_lora_jp_missing "gio-2.0 (libglib2.0-dev)")
+        endif()
+        if(NOT EXISTS "${CAP_LORA_LAUNCHER_IME_DIR}/src/ime/cp0_fcitx5_client.cpp")
+            list(APPEND cap_lora_jp_missing "launcher sources (run ./bootstrap.sh)")
+        endif()
+    endif()
+    if(cap_lora_jp_missing)
+        string(REPLACE ";" ", " cap_lora_jp_missing_text "${cap_lora_jp_missing}")
+        if(CAP_LORA_JAPANESE_INPUT STREQUAL "ON")
+            message(FATAL_ERROR "Japanese input requires: ${cap_lora_jp_missing_text}")
+        endif()
+        message(STATUS "Cap-LoRa-1262: Japanese support disabled; missing ${cap_lora_jp_missing_text}")
+    else()
+        set(CAP_LORA_JP_ENABLED ON)
+    endif()
+endif()
+if(CAP_LORA_JP_ENABLED AND NOT CAP_LORA_USE_SDL)
+    set(CAP_LORA_IME_ENABLED ON)
+else()
+    set(CAP_LORA_IME_ENABLED OFF)
+endif()
+message(STATUS "Cap-LoRa-1262: CJK text ${CAP_LORA_JP_ENABLED}, fcitx5 Japanese input ${CAP_LORA_IME_ENABLED}")
 
 set(LV_BUILD_CONF_PATH "${CAP_LORA_ROOT}/lv_conf.h" CACHE PATH "" FORCE)
 set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -93,7 +141,31 @@ endif()
 target_compile_definitions(lvgl PUBLIC
     CAP_LORA_LVGL_USE_SDL=$<IF:$<BOOL:${CAP_LORA_USE_SDL}>,1,0>
     CAP_LORA_LVGL_FS_POSIX_PATH="${CAP_LORA_LVGL_POSIX_PATH}"
+    CAP_LORA_LVGL_USE_FREETYPE=$<IF:$<BOOL:${CAP_LORA_JP_ENABLED}>,1,0>
 )
+if(CAP_LORA_JP_ENABLED)
+    target_link_libraries(lvgl PUBLIC PkgConfig::CAP_LORA_FREETYPE)
+endif()
+
+# The fcitx5 D-Bus client and key helpers come from the launcher, which
+# implements the same Japanese input for its own pages. Only this explicit,
+# self-contained subset is compiled (GIO is its only dependency); the
+# launcher's LVGL bridge is tied to its keyboard queue, so the app has its
+# own (src/input/lora_ime.cpp).
+if(CAP_LORA_IME_ENABLED)
+    set(CAP_LORA_LAUNCHER_IME_SOURCES
+        "${CAP_LORA_LAUNCHER_IME_DIR}/src/ime/cp0_fcitx5_client.cpp"
+        "${CAP_LORA_LAUNCHER_IME_DIR}/src/cp0_ime_util.c"
+        "${CAP_LORA_LAUNCHER_IME_DIR}/src/cp0_keyboard_text.c"
+    )
+    add_library(cap_lora_fcitx5 STATIC ${CAP_LORA_LAUNCHER_IME_SOURCES})
+    target_include_directories(cap_lora_fcitx5 SYSTEM PUBLIC
+        "${CAP_LORA_LAUNCHER_IME_DIR}/src/ime"
+        "${CAP_LORA_LAUNCHER_IME_DIR}/src")
+    target_include_directories(cap_lora_fcitx5 SYSTEM PRIVATE "${CAP_LORA_LAUNCHER_IME_DIR}/include")
+    set_target_properties(cap_lora_fcitx5 PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+    target_link_libraries(cap_lora_fcitx5 PUBLIC PkgConfig::CAP_LORA_GIO)
+endif()
 
 if(CAP_LORA_USE_SDL)
     if(PkgConfig_FOUND)
@@ -254,7 +326,13 @@ set(CAP_LORA_APP_CPP
     "${CAP_LORA_SRC_DIR}/views/lora_screen.cpp"
     "${CAP_LORA_SRC_DIR}/views/lora_screen_render.cpp"
     "${CAP_LORA_SRC_DIR}/hal/gps_lvgl_hal.cpp"
+    "${CAP_LORA_SRC_DIR}/hal/ui_fonts.cpp"
 )
+if(CAP_LORA_IME_ENABLED)
+    list(APPEND CAP_LORA_APP_CPP "${CAP_LORA_SRC_DIR}/input/lora_ime.cpp")
+else()
+    list(APPEND CAP_LORA_APP_CPP "${CAP_LORA_SRC_DIR}/input/lora_ime_stub.cpp")
+endif()
 if(CAP_LORA_USE_SDL)
     list(APPEND CAP_LORA_APP_CPP
         "${CAP_LORA_SRC_DIR}/lora/sdl/cap_lora_1262_sdl.cpp"
@@ -328,6 +406,7 @@ endif()
 target_link_libraries(${CAP_LORA_BIN_NAME} PRIVATE
     cap_lora_radiolib
     $<$<NOT:$<BOOL:${CAP_LORA_USE_SDL}>>:cap_lora_pigweed>
+    $<$<BOOL:${CAP_LORA_IME_ENABLED}>:cap_lora_fcitx5>
     lvgl::lvgl
     smooth_ui_toolkit
     spdlog::spdlog
@@ -399,6 +478,50 @@ if(BUILD_TESTING)
         target_compile_options(cap_lora_ui_contract_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME cap_lora_ui_contract COMMAND cap_lora_ui_contract_tests)
+
+    add_executable(cap_lora_utf8_tests tests/lora_utf8_test.cpp)
+    target_include_directories(cap_lora_utf8_tests PRIVATE "${CAP_LORA_ROOT}/tests" "${CAP_LORA_SRC_DIR}")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(cap_lora_utf8_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME cap_lora_utf8 COMMAND cap_lora_utf8_tests)
+
+    add_executable(cap_lora_ime_policy_tests tests/lora_ime_policy_test.cpp)
+    target_include_directories(cap_lora_ime_policy_tests PRIVATE "${CAP_LORA_ROOT}/tests" "${CAP_LORA_SRC_DIR}")
+    target_link_libraries(cap_lora_ime_policy_tests PRIVATE lvgl::lvgl)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(cap_lora_ime_policy_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME cap_lora_ime_policy COMMAND cap_lora_ime_policy_tests)
+
+    # End-to-end check of the fcitx5 bridge against the launcher's mock
+    # fcitx5 (romaji -> kana with a tiny dictionary) on a private session bus.
+    if(CAP_LORA_IME_ENABLED)
+        find_program(CAP_LORA_DBUS_RUN_SESSION dbus-run-session)
+        if(CAP_LORA_DBUS_RUN_SESSION)
+            add_executable(cap_lora_mock_fcitx5
+                "${CAP_LORA_LAUNCHER_IME_DIR}/tests/ime/mock_fcitx5_server.c")
+            target_link_libraries(cap_lora_mock_fcitx5 PRIVATE PkgConfig::CAP_LORA_GIO)
+            add_executable(cap_lora_ime_tests
+                tests/lora_ime_test.cpp
+                src/input/lora_ime.cpp
+                src/hal/ui_fonts.cpp)
+            target_include_directories(cap_lora_ime_tests PRIVATE "${CAP_LORA_ROOT}/tests" "${CAP_LORA_SRC_DIR}")
+            target_link_libraries(cap_lora_ime_tests PRIVATE cap_lora_fcitx5 lvgl::lvgl spdlog::spdlog
+                Threads::Threads ${CAP_LORA_SYSTEM_LIBS})
+            if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+                target_compile_options(cap_lora_ime_tests PRIVATE -Wall -Wextra -Wpedantic)
+            endif()
+            add_test(NAME cap_lora_ime
+                COMMAND "${CAP_LORA_DBUS_RUN_SESSION}" -- "$<TARGET_FILE:cap_lora_ime_tests>"
+                        "$<TARGET_FILE:cap_lora_mock_fcitx5>")
+            # The test must not reach a real fcitx5 or the user's settings.
+            set_tests_properties(cap_lora_ime PROPERTIES TIMEOUT 30
+                ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR};CAP_LORA_CJK_FONT=")
+        else()
+            message(STATUS "Cap-LoRa-1262: dbus-run-session not found; skipping the fcitx5 bridge test")
+        endif()
+    endif()
 
     add_executable(cap_lora_radio_settings_tests tests/lora_radio_settings_test.cpp)
     target_include_directories(cap_lora_radio_settings_tests PRIVATE "${CAP_LORA_SRC_DIR}")

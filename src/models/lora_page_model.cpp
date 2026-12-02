@@ -1,5 +1,7 @@
 #include "lora_page_model.hpp"
 
+#include "models/lora_utf8.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -88,20 +90,22 @@ bool LoraPageModel::append_character(char character)
 
 bool LoraPageModel::insert_text(std::string_view text)
 {
-    if (text.empty() ||
-        !std::all_of(text.begin(), text.end(), [](unsigned char character) {
-            return character >= 0x20 && character <= 0x7e;
-        }))
+    // Message text may be any UTF-8 (Japanese input, pasted messages). The
+    // nickname travels in the protocol header, which only allows ASCII.
+    const bool nickname = editor_mode_ == LoraEditorMode::NICKNAME;
+    if (text.empty() || (nickname ? !lora_chat_protocol::is_printable_ascii(text) : !lora_utf8::is_editable_text(text)))
         return false;
-    const size_t limit = editor_mode_ == LoraEditorMode::NICKNAME ? lora_chat_protocol::kMaxNicknameBytes
-                                                                  : tx_input_limit_;
-    if (tx_input_.size() >= limit) {
-        send_status_ = editor_mode_ == LoraEditorMode::NICKNAME ? "10 byte limit" : "Message is too long";
+    const size_t limit = nickname ? lora_chat_protocol::kMaxNicknameBytes : tx_input_limit_;
+    const size_t inserted_size =
+        tx_input_.size() < limit ? lora_utf8::fitting_prefix(text, limit - tx_input_.size()) : 0;
+    if (inserted_size == 0) {
+        send_status_ = nickname ? "10 byte limit" : "Message is too long";
         return false;
     }
-    const size_t inserted_size = std::min(text.size(), limit - tx_input_.size());
     tx_input_.insert(tx_cursor_, text.substr(0, inserted_size));
     tx_cursor_ += inserted_size;
+    // A partial insert still succeeds; callers report the truncation in their
+    // own way (the paste notice, or the IME commit status).
     send_status_.clear();
     return true;
 }
@@ -109,8 +113,9 @@ bool LoraPageModel::insert_text(std::string_view text)
 bool LoraPageModel::erase_character()
 {
     if (tx_cursor_ == 0 || tx_input_.empty()) return false;
-    tx_input_.erase(tx_cursor_ - 1, 1);
-    --tx_cursor_;
+    const size_t start = lora_utf8::previous_boundary(tx_input_, tx_cursor_);
+    tx_input_.erase(start, tx_cursor_ - start);
+    tx_cursor_ = start;
     send_status_.clear();
     return true;
 }
@@ -118,14 +123,16 @@ bool LoraPageModel::erase_character()
 bool LoraPageModel::move_cursor(int offset)
 {
     if (offset == 0 || (offset < 0 ? tx_cursor_ == 0 : tx_cursor_ >= tx_input_.size())) return false;
-    tx_cursor_ += offset;
+    for (int step = 0; step < (offset < 0 ? -offset : offset); ++step)
+        tx_cursor_ = offset < 0 ? lora_utf8::previous_boundary(tx_input_, tx_cursor_)
+                                : lora_utf8::next_boundary(tx_input_, tx_cursor_);
     send_status_.clear();
     return true;
 }
 
 void LoraPageModel::set_cursor_position(size_t position)
 {
-    tx_cursor_ = position < tx_input_.size() ? position : tx_input_.size();
+    tx_cursor_ = lora_utf8::clamp_to_boundary(tx_input_, position);
     send_status_.clear();
 }
 

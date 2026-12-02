@@ -19,8 +19,11 @@ CardputerZero Linux 设备后端(真实 SPI/GPIO/I2C)之间切换。
   `view.hpp` 定义 `View` 基类。
 - `src/models/` — 页面状态模型;`lora_page_contract.hpp` 存放可直接被单元
   测试覆盖的纯 constexpr 策略辅助函数。
-- `src/input/` — `GpsKeypad` 键盘输入(仅设备构建)。
-- `src/hal/` — LVGL 平台 HAL(SDL 或设备显示/输入)。
+- `src/input/` — `GpsKeypad` 键盘输入(仅设备构建);`lora_ime.cpp` 为 fcitx5
+  日文输入桥接(仅在设备构建且启用日文支持时编译,否则编译
+  `lora_ime_stub.cpp`),纯策略在 `ime_policy.hpp`。
+- `src/hal/` — LVGL 平台 HAL(SDL 或设备显示/输入);`ui_fonts.cpp` 为
+  Montserrat 字体附加 CJK(FreeType)回退字体。
 - `src/lora/` — 无线电后端。`lora_backend.hpp` 是共享接口;每次只编译其中
   一个实现:
   - `lora_backend_sdl.cpp` — SDL 构建的模拟后端(不访问 SPI/GPIO/I2C);
@@ -33,6 +36,11 @@ CardputerZero Linux 设备后端(真实 SPI/GPIO/I2C)之间切换。
   pw_spi_linux + pw_i2c_linux 及其依赖,用 C++20 编译),后端选择为
   pw_log_null(日志编译为空操作)、pw_assert_trap、pw_chrono_stl/pw_sync_stl;
   库目标为 `cap_lora_pigweed`。
+- 日文支持(`CAP_LORA_JAPANESE_INPUT`,AUTO/ON/OFF):所有构建通过 FreeType
+  显示 CJK 文字;设备构建另外从 `dependencies/launcher` 编译显式源码子集
+  (`CAP_LORA_LAUNCHER_IME_SOURCES`:fcitx5 D-Bus 客户端与按键辅助函数,仅依赖
+  GIO),库目标为 `cap_lora_fcitx5`。消息编辑器以字节偏移保存光标,UTF-8 处理
+  在 `src/models/lora_utf8.hpp`。
 - `tests/` — 普通可执行文件形式的单元测试与 shell 测试
   (`shutdown_signal_test.sh`、`packaging_scripts_test.sh`);所有测试均在
   `CMakeLists.txt` 中用 `add_test` 注册。

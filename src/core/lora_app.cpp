@@ -19,6 +19,8 @@ void LoraApp::start()
     lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_COVER, LV_PART_MAIN);
     setupInputGroup();
     screen_.onEnter(lv_screen_active());
+    ime_.start({[this](const std::string& text) { screen_.insertText(text); },
+                [this](uint32_t key) { (void)onLvglKeyState(key, "", true); }});
     // A partially constructed LVGL tree cannot service input or timers.  Keep
     // the app marked started so stop() performs its normal cleanup, but ask
     // the main loop to terminate instead of spinning forever on a dead page.
@@ -28,6 +30,8 @@ void LoraApp::start()
 void LoraApp::stop()
 {
     if (!started_) return;
+    // The input method draws on lv_layer_top(); release it before the page.
+    ime_.stop();
     screen_.onExit();
     if (input_group_) {
 #if LV_USE_SDL
@@ -69,8 +73,26 @@ bool LoraApp::onLvglKeyState(uint32_t key, const char* utf8, bool pressed)
     }
 }
 
+bool LoraApp::onRawKey(uint16_t code, uint32_t key, bool pressed, uint32_t modifiers)
+{
+    try {
+        ime_.setTextFocus(screen_.textInputActive());
+        // In Japanese mode, a text key on the message list opens an empty
+        // editor and becomes the first key of the composition, instead of
+        // being typed as a Latin letter before the input method has focus.
+        if (pressed && modifiers == 0 && ime_.composingMode() && !screen_.textInputActive() &&
+            screen_.beginComposeForKey(key))
+            ime_.setTextFocus(screen_.textInputActive());
+        return ime_.filterKey(code, key, pressed, modifiers);
+    } catch (...) {
+        quit_requested_ = true;
+        return true;
+    }
+}
+
 void LoraApp::tick(uint32_t now_ms)
 {
+    ime_.setTextFocus(screen_.textInputActive());
     screen_.tick(now_ms);
     if (started_ && !screen_.active()) quit_requested_ = true;
 }

@@ -6,7 +6,9 @@
 
 #pragma once
 
+#include "hal/ui_fonts.hpp"
 #include "models/lora_page_model.hpp"
+#include "models/lora_utf8.hpp"
 #include "models/lora_page_contract.hpp"
 #include "models/lora_radio_preferences.hpp"
 #include "lora/cap_lora_1262.hpp"
@@ -57,6 +59,14 @@ public:
     void onExit();
     void tick(uint32_t now_ms);
     bool handleKey(uint32_t key);
+    // Message editor focused and visible (no dialog or help over it): the
+    // only place Japanese input applies, since nicknames must stay ASCII.
+    bool textInputActive() const;
+    // Opens an empty message editor if `key` would open one with that key
+    // typed in; returns whether it did.
+    bool beginComposeForKey(uint32_t key);
+    // Inserts committed input-method text into the message editor.
+    void insertText(const std::string &text);
     bool exitRequested() const noexcept { return exit_requested_; }
     bool active() const noexcept
     {
@@ -249,6 +259,8 @@ private:
     void save_nickname();
     bool handle_send_key(uint32_t key);
     bool handle_navigation_key(uint32_t key);
+    bool help_shown() const;
+    bool composer_opens_on_key(uint32_t key) const;
     bool handle_key(uint32_t key);
     void append_text_key(uint32_t key);
     void send_current_text();

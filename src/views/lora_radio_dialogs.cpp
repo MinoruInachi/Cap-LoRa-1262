@@ -42,9 +42,9 @@ void LoraScreen::create_radio_dialogs()
     };
 
     if (lv_obj_t *panel = make_overlay(radio_notice_)) {
-        label(panel, "Radio regulations", 16, 12, 260, 22, &lv_font_montserrat_18, kAccent);
+        label(panel, "Radio regulations", 16, 12, 260, 22, cap_gps::uiFont(18), kAccent);
         label(panel, "Follow local radio regulations. Use only locally permitted frequencies and transmit power.", 16,
-              38, 260, 51, &lv_font_montserrat_14, kText);
+              38, 260, 51, cap_gps::uiFont(14), kText);
 
         radio_notice_skip_ = lv_checkbox_create(panel);
         if (auto *checkbox = radio_notice_skip_) {
@@ -52,10 +52,10 @@ void LoraScreen::create_radio_dialogs()
                 static_cast<lv_style_selector_t>(LV_PART_INDICATOR) | LV_STATE_CHECKED;
             lv_checkbox_set_text(checkbox, "Don't show again");
             lv_obj_set_pos(checkbox, 16, 91);
-            lv_obj_set_style_text_font(checkbox, &lv_font_montserrat_14, LV_PART_MAIN);
+            lv_obj_set_style_text_font(checkbox, cap_gps::uiFont(14), LV_PART_MAIN);
             lv_obj_set_style_text_color(checkbox, lv_color_hex(kText), LV_PART_MAIN);
             lv_obj_set_style_pad_column(checkbox, 8, LV_PART_MAIN);
-            lv_obj_set_style_text_font(checkbox, &lv_font_montserrat_14, LV_PART_INDICATOR);
+            lv_obj_set_style_text_font(checkbox, cap_gps::uiFont(14), LV_PART_INDICATOR);
             lv_obj_set_style_pad_all(checkbox, 1, LV_PART_INDICATOR);
             lv_obj_set_style_radius(checkbox, 3, LV_PART_INDICATOR);
             lv_obj_set_style_border_color(checkbox, lv_color_hex(0x707070), LV_PART_INDICATOR);
@@ -64,21 +64,21 @@ void LoraScreen::create_radio_dialogs()
             lv_obj_set_style_border_color(checkbox, lv_color_hex(kAccent), checked);
             lv_obj_set_style_text_color(checkbox, lv_color_black(), checked);
         }
-        label(panel, "7 / Space", 202, 94, 74, 16, &lv_font_montserrat_12, kSecondary);
+        label(panel, "7 / Space", 202, 94, 74, 16, cap_gps::uiFont(12), kSecondary);
         radio_notice_decline_ = make_action_button(panel, 16, 109, 125, "Decline", lv_color_hex(0x292929),
                                                    lv_color_hex(kText), radio_dialog_click_cb);
         radio_notice_accept_  = make_action_button(panel, 151, 109, 125, "Accept", lv_color_hex(0x292929),
                                                    lv_color_hex(kText), radio_dialog_click_cb);
-        make_label(panel, "Z / C: Choose   Enter: Confirm", 16, 137, 260, 13, &lv_font_montserrat_10,
+        make_label(panel, "Z / C: Choose   Enter: Confirm", 16, 137, 260, 13, cap_gps::uiFont(10),
                    lv_color_hex(kSecondary), LV_TEXT_ALIGN_CENTER);
     }
 
     if (lv_obj_t *panel = make_overlay(radio_setup_)) {
-        label(panel, "Radio region", 16, 9, 260, 22, &lv_font_montserrat_18, kAccent);
+        label(panel, "Radio region", 16, 9, 260, 22, cap_gps::uiFont(18), kAccent);
         if (auto *selector = make_panel(panel, 16, 35, 260, 26, lv_color_hex(0x242424), LV_OPA_COVER, 4)) {
             lv_obj_set_style_outline_color(selector, lv_color_hex(kAccent), LV_PART_MAIN);
             lv_obj_set_style_outline_width(selector, 1, LV_PART_MAIN);
-            radio_region_label_ = make_label(selector, "", 35, 4, 190, 18, &lv_font_montserrat_14, lv_color_hex(kText),
+            radio_region_label_ = make_label(selector, "", 35, 4, 190, 18, cap_gps::uiFont(14), lv_color_hex(kText),
                                              LV_TEXT_ALIGN_CENTER);
             constexpr const char *arrows[] = {LV_SYMBOL_LEFT, LV_SYMBOL_RIGHT};
             for (std::size_t direction = 0; direction < radio_arrows_.size(); ++direction) {
@@ -95,11 +95,11 @@ void LoraScreen::create_radio_dialogs()
         constexpr int positions[]        = {16, 123, 212};
         constexpr int widths[]           = {105, 86, 64};
         for (std::size_t i = 0; i < radio_values_.size(); ++i) {
-            label(panel, captions[i], positions[i], 68, widths[i], 14, &lv_font_montserrat_10, kSecondary);
-            radio_values_[i] = label(panel, "", positions[i], 80, widths[i], 17, &lv_font_montserrat_14, kText);
+            label(panel, captions[i], positions[i], 68, widths[i], 14, cap_gps::uiFont(10), kSecondary);
+            radio_values_[i] = label(panel, "", positions[i], 80, widths[i], 17, cap_gps::uiFont(14), kText);
         }
-        radio_setup_status_    = label(panel, "", 16, 98, 201, 14, &lv_font_montserrat_10, kSecondary);
-        radio_bandwidth_label_ = make_label(panel, "", 218, 98, 58, 14, &lv_font_montserrat_10,
+        radio_setup_status_    = label(panel, "", 16, 98, 201, 14, cap_gps::uiFont(10), kSecondary);
+        radio_bandwidth_label_ = make_label(panel, "", 218, 98, 58, 14, cap_gps::uiFont(10),
                                             lv_color_hex(kSecondary), LV_TEXT_ALIGN_RIGHT);
         radio_setup_close_     = make_action_button(panel, 16, 112, 114, "Esc: Skip", lv_color_hex(0x292929),
                                                     lv_color_hex(kText), radio_dialog_click_cb);
@@ -142,7 +142,7 @@ void LoraScreen::update_radio_region(const char *status)
         values[1] = power;
         values[2] = duty;
     }
-    lv_obj_set_style_text_font(radio_values_[0], unsupported ? &lv_font_montserrat_10 : &lv_font_montserrat_14,
+    lv_obj_set_style_text_font(radio_values_[0], unsupported ? cap_gps::uiFont(10) : cap_gps::uiFont(14),
                                LV_PART_MAIN);
     for (std::size_t i = 0; i < radio_values_.size(); ++i) lv_label_set_text(radio_values_[i], values[i]);
     lv_label_set_text(radio_bandwidth_label_, region && !unsupported ? bandwidth : "");
