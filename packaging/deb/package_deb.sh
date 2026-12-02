@@ -7,6 +7,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 PACKAGE_NAME="${PACKAGE_NAME:-m5cardputerzero-cap-lora-1262}"
 PACKAGE_SUFFIX="${PACKAGE_SUFFIX:-m5stack1}"
+# Optional upstream version override (for example 1.0.4+jpinput.7 for rolling
+# builds). Empty means the CMake project version. It is also shown in the app.
+PACKAGE_VERSION_OVERRIDE="${PACKAGE_VERSION:-}"
 DEB_ARCH="arm64"
 MAINTAINER="${MAINTAINER:-m5stack <m5stack@m5stack.com>}"
 PARALLEL="${PARALLEL:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
@@ -35,6 +38,11 @@ if [[ ! "${PACKAGE_NAME}" =~ ^[a-z0-9][a-z0-9+.-]*$ ]]; then
 fi
 if [[ ! "${PACKAGE_SUFFIX}" =~ ^[A-Za-z0-9][A-Za-z0-9.+~-]*$ ]]; then
     die "Invalid Debian package revision: ${PACKAGE_SUFFIX}"
+fi
+# No '-': it would split into the Debian revision; no '/': it is part of the
+# output file name.
+if [[ -n "${PACKAGE_VERSION_OVERRIDE}" && ! "${PACKAGE_VERSION_OVERRIDE}" =~ ^[0-9][A-Za-z0-9.+~]*$ ]]; then
+    die "Invalid Debian upstream version: ${PACKAGE_VERSION_OVERRIDE}"
 fi
 if [[ "${MAINTAINER}" == *$'\n'* || "${MAINTAINER}" == *$'\r'* ]]; then
     die "MAINTAINER must not contain newlines"
@@ -108,6 +116,7 @@ CMAKE_CONFIGURE_ARGS=(
     -DCAP_LORA_BIN_NAME="${BIN_NAME}"
     -DCAP_LORA_USE_SDL=OFF
     -DCAP_LORA_JAPANESE_INPUT=ON
+    -DCAP_LORA_VERSION_LABEL="${PACKAGE_VERSION_OVERRIDE}"
     -DCAP_LORA_OUTPUT_DIR="${BUILD_DIR}/dist"
 )
 
@@ -138,7 +147,7 @@ if [[ "$(read_cmake_cache_value CAP_LORA_USE_SDL)" != "OFF" ]]; then
     echo "Invalid package build: CAP_LORA_USE_SDL must be OFF." >&2
     exit 1
 fi
-PACKAGE_VERSION="$(read_cmake_cache_value CMAKE_PROJECT_VERSION)"
+PACKAGE_VERSION="${PACKAGE_VERSION_OVERRIDE:-$(read_cmake_cache_value CMAKE_PROJECT_VERSION)}"
 if [[ -z "${PACKAGE_VERSION}" || "${PACKAGE_VERSION}" == *$'\n'* || \
       "${PACKAGE_VERSION}" == *$'\r'* || "${PACKAGE_VERSION}" == */* ]]; then
     die "Invalid Debian package version: ${PACKAGE_VERSION}"

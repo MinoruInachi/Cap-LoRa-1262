@@ -79,5 +79,6 @@ BUILD_ARGS+=("${SCRIPT_DIR}")
     --env "CLEAN=${CLEAN}" \
     --env "CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE:-Release}" \
     --env "PACKAGE_SUFFIX=${PACKAGE_SUFFIX:-m5stack1}" \
+    --env "PACKAGE_VERSION=${PACKAGE_VERSION:-}" \
     --env "PARALLEL=${PARALLEL}" \
     "${DOCKER_IMAGE}"

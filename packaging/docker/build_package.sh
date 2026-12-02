@@ -155,4 +155,5 @@ DIST_DIR="${ROOT_DIR}/dist" \
 PARALLEL="${PARALLEL:-4}" \
 CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" \
 PACKAGE_SUFFIX="${PACKAGE_SUFFIX:-m5stack1}" \
+PACKAGE_VERSION="${PACKAGE_VERSION:-}" \
     "${ROOT_DIR}/packaging/deb/package_deb.sh"

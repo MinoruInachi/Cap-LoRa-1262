@@ -389,6 +389,17 @@ target_include_directories(cap_lora_pigweed_headers SYSTEM INTERFACE
         "${CAP_LORA_PIGWEED_DIR}/third_party/fuchsia/repo/sdk/lib/fit/include"
 )
 
+# Version shown in Info. Packaging sets it for builds published under another
+# version (rolling builds such as 1.0.4+jpinput.7); empty means PROJECT_VERSION.
+set(CAP_LORA_VERSION_LABEL "" CACHE STRING "Version shown in the app (default: project version)")
+if(CAP_LORA_VERSION_LABEL STREQUAL "")
+    set(CAP_LORA_DISPLAY_VERSION "${PROJECT_VERSION}")
+elseif(CAP_LORA_VERSION_LABEL MATCHES "^[0-9][A-Za-z0-9.+~]*$")
+    set(CAP_LORA_DISPLAY_VERSION "${CAP_LORA_VERSION_LABEL}")
+else()
+    message(FATAL_ERROR "Invalid CAP_LORA_VERSION_LABEL: ${CAP_LORA_VERSION_LABEL}")
+endif()
+
 add_executable(${CAP_LORA_BIN_NAME} ${CAP_LORA_APP_CPP})
 target_include_directories(${CAP_LORA_BIN_NAME} PRIVATE "${CAP_LORA_SRC_DIR}")
 if(NOT CAP_LORA_USE_SDL)
@@ -398,7 +409,7 @@ if(CAP_LORA_USE_SDL)
     target_link_libraries(${CAP_LORA_BIN_NAME} PRIVATE cap_lora_pigweed_headers)
 endif()
 target_compile_definitions(${CAP_LORA_BIN_NAME} PRIVATE
-    CAP_LORA_APP_VERSION="${PROJECT_VERSION}"
+    CAP_LORA_APP_VERSION="${CAP_LORA_DISPLAY_VERSION}"
     CAP_LORA_USE_SDL=$<BOOL:${CAP_LORA_USE_SDL}>)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(${CAP_LORA_BIN_NAME} PRIVATE -Wall -Wextra -Wpedantic)

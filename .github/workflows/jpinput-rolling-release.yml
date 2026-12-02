@@ -1,0 +1,182 @@
+name: Rolling release (feature/jpinput)
+
+# Builds the Debian package the same way cp0-package.yml does (Docker cross
+# build against the CardputerZero BSP) on every push to feature/jpinput, and
+# replaces the assets of the `rolling` prerelease. It never creates or edits
+# v* tags, so official-style releases stay untouched.
+
+on:
+  push:
+    branches: [feature/jpinput]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push supersedes a build that has not published yet.
+concurrency:
+  group: jpinput-rolling-release
+  cancel-in-progress: true
+
+env:
+  ROLLING_TAG: rolling
+  ROLLING_BRANCH: feature/jpinput
+  UPSTREAM_URL: https://github.com/CardputerZero/Cap-LoRa-1262.git
+  PACKAGE_NAME: m5cardputerzero-cap-lora-1262
+  PACKAGE_SUFFIX: m5stack1
+  BSP_VERSION: v0.0.4
+  BSP_SHA256: e51b6eb803ed08f450e459efbfe62dd0341440846f3be9d01da861fe6cfdebb0
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Base the version on the newest upstream release so dpkg orders the
+      # rolling package just above it: 1.0.4 < 1.0.4+jpinput.N < 1.0.5.
+      # Installing it over the official package is an upgrade, and the next
+      # official release replaces it.
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          base="$(git ls-remote --tags --refs "${UPSTREAM_URL}" 'v*' \
+            | sed -nE 's#.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' \
+            | sort -V | tail -n1 || true)"
+          if [ -z "${base}" ]; then
+            base="$(sed -nE 's/^project\([^)]* VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CMakeLists.txt | head -n1)"
+            echo "warning: no upstream release tag found; using ${base:-0.0.0}" >&2
+          fi
+          version="${base:-0.0.0}+jpinput.${GITHUB_RUN_NUMBER}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "Building ${version} from ${GITHUB_SHA}"
+
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv libglib2.0-dev libfreetype-dev dbus-daemon
+
+      - name: Bootstrap third-party dependencies
+        run: ./bootstrap.sh
+
+      - name: Build and run device tests
+        run: |
+          cmake -S . -B build/device-tests -DCAP_LORA_USE_SDL=OFF -DBUILD_TESTING=ON
+          cmake --build build/device-tests --parallel
+          ctest --test-dir build/device-tests --output-on-failure
+
+      - name: Cache CardputerZero BSP archive
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/docker-cache/sdk_bsp-v0.0.4.tar.gz
+            build/docker-cache/sdk_bsp-v0.0.4.tar.gz.validated-sha256
+          key: cp0-bsp-${{ runner.os }}-v0.0.4-e51b6eb803ed08f450e459efbfe62dd0341440846f3be9d01da861fe6cfdebb0
+
+      - name: Build Debian package (cross-compile aarch64)
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: ./packaging/docker/package_deb.sh --clean
+
+      - name: Collect assets
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          deb="dist/${PACKAGE_NAME}_${VERSION}_${PACKAGE_SUFFIX}_arm64.deb"
+          test -f "${deb}"
+          test "$(dpkg-deb -f "${deb}" Version)" = "${VERSION}-${PACKAGE_SUFFIX}"
+          test "$(dpkg-deb -f "${deb}" Architecture)" = arm64
+          file dist/Cap-LoRa-1262 | grep -q 'ARM aarch64'
+          if readelf -d dist/Cap-LoRa-1262 | grep -q libSDL2; then
+            echo "The device binary must not link SDL2" >&2
+            exit 1
+          fi
+          readelf -d dist/Cap-LoRa-1262 | grep -q 'libgio-2.0'
+          mkdir -p assets
+          cp "${deb}" dist/Cap-LoRa-1262 assets/
+          (cd assets && sha256sum * > SHA256SUMS)
+          ls -l assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jpinput-rolling
+          path: assets/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jpinput-rolling
+          path: assets/
+
+      - name: Skip if the branch moved on
+        id: head
+        run: |
+          set -euo pipefail
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${ROLLING_BRANCH}" --jq .object.sha)"
+          if [ "${head}" != "${GITHUB_SHA}" ]; then
+            echo "${ROLLING_BRANCH} is now ${head}; a newer run will publish it."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Replace the rolling release
+        if: steps.head.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA:0:12}"
+          deb="${PACKAGE_NAME}_${VERSION}_${PACKAGE_SUFFIX}_arm64.deb"
+          cat > notes.md <<EOF
+          Rolling build of \`${ROLLING_BRANCH}\`: Japanese input (fcitx5) and Japanese text,
+          and the JP region narrowed to the Cap LoRa-1262 Japanese certification.
+
+          - Version: \`${VERSION}-${PACKAGE_SUFFIX}\`
+          - Commit: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}
+          - Built: $(date -u '+%Y-%m-%d %H:%M UTC')
+
+          | File | Install |
+          |---|---|
+          | \`${deb}\` | \`sudo apt install ./${deb}\` (recommended) |
+          | \`Cap-LoRa-1262\` | Binary only: \`/usr/share/Cap-LoRa-1262/bin/\` |
+          | \`SHA256SUMS\` | Checksums of the files above |
+
+          Japanese input needs fcitx5 set up for the launcher: install one of the
+          \`applaunch-fcitx5-mozc\`, \`-anthy\` or \`-skk\` packages from the
+          [launcher rolling release](https://github.com/MinoruInachi/launcher/releases/tag/rolling).
+          Japanese text is drawn with the Noto Sans CJK font that APPLaunch installs.
+          In the message editor, Ctrl+Space switches Japanese input on and off.
+
+          JP region: 922.2 MHz, 5 dBm, SF11, listen before talk, 10% duty. Devices on
+          the JP region need this build (or a later one) to talk to each other.
+
+          The package is versioned just above the upstream release it is based on,
+          so the next official release replaces it. This release is replaced on
+          every push; it is not an official CardputerZero release.
+          EOF
+          # Recreate instead of editing so the tag always points at this commit.
+          gh release delete "${ROLLING_TAG}" --repo "${GITHUB_REPOSITORY}" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "${ROLLING_TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" --prerelease \
+            --title "Rolling: ${ROLLING_BRANCH} (${short})" \
+            --notes-file notes.md \
+            assets/*
