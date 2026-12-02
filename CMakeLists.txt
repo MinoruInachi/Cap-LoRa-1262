@@ -75,8 +75,19 @@ if(NOT CAP_LORA_JAPANESE_INPUT STREQUAL "OFF")
             pkg_check_modules(CAP_LORA_GIO QUIET IMPORTED_TARGET gio-2.0)
         endif()
     endif()
-    if(NOT CAP_LORA_FREETYPE_FOUND)
-        list(APPEND cap_lora_jp_missing "freetype2 (libfreetype-dev)")
+    if(CAP_LORA_FREETYPE_FOUND)
+        set(CAP_LORA_FREETYPE_TARGET PkgConfig::CAP_LORA_FREETYPE)
+    else()
+        # The CardputerZero BSP sysroot ships freetype2.pc but not bzip2.pc,
+        # which freetype2.pc lists in Requires.private, so pkg-config rejects
+        # it. Linking the shared library needs none of those private
+        # dependencies; find the header and library directly instead.
+        find_package(Freetype QUIET)
+        if(TARGET Freetype::Freetype)
+            set(CAP_LORA_FREETYPE_TARGET Freetype::Freetype)
+        else()
+            list(APPEND cap_lora_jp_missing "freetype2 (libfreetype-dev)")
+        endif()
     endif()
     if(NOT CAP_LORA_USE_SDL)
         if(NOT CAP_LORA_GIO_FOUND)
@@ -144,7 +155,7 @@ target_compile_definitions(lvgl PUBLIC
     CAP_LORA_LVGL_USE_FREETYPE=$<IF:$<BOOL:${CAP_LORA_JP_ENABLED}>,1,0>
 )
 if(CAP_LORA_JP_ENABLED)
-    target_link_libraries(lvgl PUBLIC PkgConfig::CAP_LORA_FREETYPE)
+    target_link_libraries(lvgl PUBLIC ${CAP_LORA_FREETYPE_TARGET})
 endif()
 
 # The fcitx5 D-Bus client and key helpers come from the launcher, which
