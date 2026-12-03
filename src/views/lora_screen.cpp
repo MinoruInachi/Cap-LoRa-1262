@@ -8,6 +8,7 @@
 
 #include "input/gps_keypad.hpp"
 #include "models/lora_chat_protocol.hpp"
+#include "models/lora_auto_reply_store.hpp"
 #include "models/lora_nickname_store.hpp"
 
 #include <atomic>
@@ -110,6 +111,7 @@ void run_lora_initialization(const std::shared_ptr<lora_app_detail::LoraInitiali
 LoraScreen::LoraScreen()
 {
     model_.set_nickname(lora_nickname_store::load_or_default());
+    auto_reply_ = lora_auto_reply::load_preferences();
     lora_device_ = std::make_unique<cap_lora::CapLoRa1262>();
 }
 
@@ -161,6 +163,7 @@ void LoraScreen::onExit()
     initialization_state_.reset();
     initialization_pending_ = false;
     pending_tx_text_.clear();
+    pending_auto_reply_ = {};
     detach_delete_callbacks();
     if (page_root_) lv_obj_delete(page_root_);
     page_root_   = nullptr;
@@ -264,7 +267,7 @@ bool LoraScreen::composer_opens_on_key(uint32_t key) const
 bool LoraScreen::textInputActive() const
 {
     return app_active_ && !exit_requested_ && radio_dialog_ == RadioDialog::None && !help_shown() &&
-           model_.editor_mode() == LoraEditorMode::MESSAGE;
+           (model_.editor_mode() == LoraEditorMode::MESSAGE || model_.editor_mode() == LoraEditorMode::AUTO_REPLY);
 }
 
 bool LoraScreen::beginComposeForKey(uint32_t key)
@@ -493,10 +496,11 @@ void LoraScreen::copy_selected_message()
 
 void LoraScreen::paste_clipboard()
 {
-    if (model_.editor_mode() != LoraEditorMode::MESSAGE || clipboard_text_.empty()) return;
+    if ((model_.editor_mode() != LoraEditorMode::MESSAGE && model_.editor_mode() != LoraEditorMode::AUTO_REPLY) ||
+        clipboard_text_.empty())
+        return;
     clear_clipboard_notice();
-    const size_t input_limit =
-        model_.reply_to().empty() ? lora_chat_protocol::kMaxMessageBytes : lora_chat_protocol::kMaxReplyMessageBytes;
+    const size_t input_limit = editor_text_limit();
     const size_t remaining = model_.tx_input().size() < input_limit ? input_limit - model_.tx_input().size() : 0;
     const bool truncated   = clipboard_text_.size() > remaining;
     if (model_.insert_text(clipboard_text_))
@@ -600,10 +604,10 @@ bool LoraScreen::handle_send_key(uint32_t key)
         if (model_.move_cursor(-1)) update_send_content();
     } else if (key == LV_KEY_RIGHT) {
         if (model_.move_cursor(1)) update_send_content();
-    } else if (key == LV_KEY_UP && model_.editor_mode() == LoraEditorMode::MESSAGE) {
+    } else if (key == LV_KEY_UP && model_.editor_mode() != LoraEditorMode::NICKNAME) {
         move_send_cursor_vertical(-1);
         update_send_content();
-    } else if (key == LV_KEY_DOWN && model_.editor_mode() == LoraEditorMode::MESSAGE) {
+    } else if (key == LV_KEY_DOWN && model_.editor_mode() != LoraEditorMode::NICKNAME) {
         move_send_cursor_vertical(1);
         update_send_content();
     } else if (key == LV_KEY_END) {
@@ -615,6 +619,8 @@ bool LoraScreen::handle_send_key(uint32_t key)
     } else if (key == LV_KEY_ENTER) {
         if (model_.editor_mode() == LoraEditorMode::NICKNAME)
             save_nickname();
+        else if (model_.editor_mode() == LoraEditorMode::AUTO_REPLY)
+            save_auto_reply_text();
         else
             send_current_text();
     } else if (lora_app_detail::is_printable_ascii(key)) {
@@ -652,6 +658,14 @@ bool LoraScreen::handle_navigation_key(uint32_t key)
         show_radio_setup(false);
         return true;
     }
+    if (model_.view() == LoraView::INFO && (key == 'a' || key == 'A')) {
+        cycle_auto_reply_mode();
+        return true;
+    }
+    if (model_.view() == LoraView::INFO && (key == 'e' || key == 'E')) {
+        open_auto_reply_editor();
+        return true;
+    }
     if (model_.view() == LoraView::INFO && lora_app_detail::is_printable_ascii(key)) return true;
     if (key == LV_KEY_ENTER) {
         if (initialization_pending_ || !lora_info_.hw_ready) return true;
@@ -680,6 +694,124 @@ bool LoraScreen::handle_key(uint32_t key)
 void LoraScreen::append_text_key(uint32_t key)
 {
     model_.append_character(lora_app_detail::key_to_ascii(key));
+}
+
+size_t LoraScreen::editor_text_limit() const
+{
+    if (model_.editor_mode() == LoraEditorMode::AUTO_REPLY) return lora_auto_reply::kMaxAwayTextBytes;
+    return model_.reply_to().empty() ? lora_chat_protocol::kMaxMessageBytes
+                                     : lora_chat_protocol::kMaxReplyMessageBytes;
+}
+
+bool LoraScreen::save_auto_reply_preferences()
+{
+    std::string error;
+    if (lora_auto_reply::save_preferences(auto_reply_, error)) return true;
+    spdlog::error("LoRa auto-reply: {}", error);
+    return false;
+}
+
+void LoraScreen::cycle_auto_reply_mode()
+{
+    auto_reply_.mode = lora_auto_reply::next_mode(auto_reply_.mode);
+    // A mode switch starts fresh: no queued reply from the previous mode, and
+    // no cooldown carried over from it.
+    pending_auto_reply_ = {};
+    auto_reply_limiter_.reset();
+    (void)save_auto_reply_preferences();
+    spdlog::info("LoRa auto-reply: {}", lora_auto_reply::mode_name(auto_reply_.mode));
+    update_auto_reply_badge();
+    update_info_content();
+}
+
+void LoraScreen::open_auto_reply_editor()
+{
+    model_.begin_auto_reply_edit(auto_reply_.away_text, lora_auto_reply::kMaxAwayTextBytes);
+    render_current_view();
+}
+
+void LoraScreen::save_auto_reply_text()
+{
+    const std::string text = model_.tx_input();
+    if (!lora_auto_reply::valid_away_text(text)) {
+        model_.set_send_status("Message is empty");
+        update_send_content();
+        return;
+    }
+    const std::string previous = auto_reply_.away_text;
+    auto_reply_.away_text      = text;
+    if (!save_auto_reply_preferences()) {
+        auto_reply_.away_text = previous;
+        model_.set_send_status("Unable to save");
+        update_send_content();
+        return;
+    }
+    model_.complete_auto_reply_edit();
+    render_current_view();
+}
+
+void LoraScreen::update_auto_reply_badge()
+{
+    if (!auto_reply_badge_) return;
+    const bool on = auto_reply_.mode != lora_auto_reply::Mode::OFF;
+    lv_label_set_text(auto_reply_badge_, auto_reply_.mode == lora_auto_reply::Mode::SIGNAL ? "AUTO: SIGNAL"
+                                                                                       : "AUTO: AWAY");
+    set_visible(auto_reply_badge_, on);
+}
+
+void LoraScreen::schedule_auto_reply(const std::string &message, const std::string &sender, float rssi, float snr)
+{
+    const uint32_t now = lv_tick_get();
+    if (pending_auto_reply_.active || !auto_reply_limiter_.should_reply(auto_reply_.mode, message, sender, now))
+        return;
+    // Count the reply when it is queued, so a burst of messages during the
+    // random delay cannot queue a second one.
+    auto_reply_limiter_.record(sender, now);
+    std::uniform_int_distribution<uint32_t> delay(lora_auto_reply::kMinDelayMs, lora_auto_reply::kMaxDelayMs);
+    pending_auto_reply_.active          = true;
+    pending_auto_reply_.message         = auto_reply_.mode == lora_auto_reply::Mode::SIGNAL
+                                              ? lora_auto_reply::signal_reply(rssi, snr)
+                                              : lora_auto_reply::away_reply(auto_reply_.away_text);
+    pending_auto_reply_.reply_to        = message;
+    pending_auto_reply_.reply_to_sender = sender.empty() ? "Unknown" : sender;
+    pending_auto_reply_.created_ms      = now;
+    pending_auto_reply_.due_ms          = now + delay(auto_reply_random_);
+}
+
+void LoraScreen::service_auto_reply()
+{
+    if (!pending_auto_reply_.active) return;
+    const uint32_t now = lv_tick_get();
+    if (static_cast<int32_t>(now - pending_auto_reply_.due_ms) < 0) return;
+    if (auto_reply_.mode == lora_auto_reply::Mode::OFF || !lora_device_ || !lora_info_.hw_ready ||
+        now - pending_auto_reply_.created_ms > lora_auto_reply::kGiveUpMs) {
+        if (pending_auto_reply_.active) spdlog::warn("LoRa auto-reply: dropped (radio not available in time)");
+        pending_auto_reply_ = {};
+        return;
+    }
+    // One transmission at a time: wait for the user's message (or the radio)
+    // instead of failing it or the reply.
+    if (!pending_tx_text_.empty() || lora_info_.tx_in_progress) return;
+    const std::string payload =
+        lora_chat_protocol::encode(pending_auto_reply_.message, model_.nickname(), pending_auto_reply_.reply_to);
+    const auto result = lora_device_->msg_send(payload);
+    if (result.ok() && *result) {
+        pending_tx_text_ = payload;
+        append_chat_message(pending_auto_reply_.message.c_str(), true, 0.0f, 0.0f, {}, LoraMessageDelivery::PENDING,
+                            pending_auto_reply_.reply_to, pending_auto_reply_.reply_to_sender);
+        pending_auto_reply_ = {};
+        refresh_lora_info(false);
+        return;
+    }
+    if (result.status().IsAborted()) {
+        // Channel busy: listen again after another random wait.
+        std::uniform_int_distribution<uint32_t> delay(lora_auto_reply::kMinDelayMs, lora_auto_reply::kMaxDelayMs);
+        pending_auto_reply_.due_ms = now + delay(auto_reply_random_);
+        return;
+    }
+    // Duty limit or another failure: an auto-reply is not worth retrying.
+    spdlog::warn("LoRa auto-reply: not sent (status {})", static_cast<int>(result.status().code()));
+    pending_auto_reply_ = {};
 }
 
 void LoraScreen::send_current_text()
@@ -760,10 +892,15 @@ void LoraScreen::on_poll_timer()
                 reply_to_sender = "Unknown";
             }
         }
+        schedule_auto_reply(received.message, received.nickname, lora_info_.rssi, lora_info_.snr);
         append_chat_message(received.message.c_str(), false, lora_info_.rssi, lora_info_.snr,
                             std::move(received.nickname), LoraMessageDelivery::RECEIVED, std::move(reply_to),
                             std::move(reply_to_sender));
     }
+    // Last, after this poll's events are handled: sending refreshes the radio
+    // state without draining it, so anything it reports belongs to the next
+    // poll and must not be handled twice.
+    service_auto_reply();
     if (model_.view() == LoraView::INFO) update_info_content();
 }
 
@@ -795,6 +932,8 @@ void LoraScreen::static_send_button_cb(lv_event_t *event) noexcept
             return;
         if (self->model_.editor_mode() == LoraEditorMode::NICKNAME)
             self->save_nickname();
+        else if (self->model_.editor_mode() == LoraEditorMode::AUTO_REPLY)
+            self->save_auto_reply_text();
         else
             self->send_current_text();
     } catch (...) {

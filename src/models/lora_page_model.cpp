@@ -61,9 +61,33 @@ void LoraPageModel::begin_nickname_edit()
     tx_input_limit_ = TX_INPUT_LIMIT;
 }
 
+void LoraPageModel::begin_auto_reply_edit(std::string text, size_t limit)
+{
+    view_        = LoraView::SEND;
+    editor_mode_ = LoraEditorMode::AUTO_REPLY;
+    tx_input_    = std::move(text);
+    tx_cursor_   = tx_input_.size();
+    send_status_.clear();
+    reply_to_.clear();
+    reply_to_sender_.clear();
+    tx_input_limit_ = limit;
+}
+
+void LoraPageModel::complete_auto_reply_edit()
+{
+    view_        = LoraView::INFO;
+    editor_mode_ = LoraEditorMode::NONE;
+    tx_input_.clear();
+    tx_cursor_ = 0;
+    send_status_.clear();
+    tx_input_limit_ = TX_INPUT_LIMIT;
+}
+
 void LoraPageModel::cancel_editor()
 {
-    view_ = editor_mode_ == LoraEditorMode::NICKNAME ? LoraView::INFO : LoraView::MESSAGES;
+    view_ = editor_mode_ == LoraEditorMode::NICKNAME || editor_mode_ == LoraEditorMode::AUTO_REPLY
+                ? LoraView::INFO
+                : LoraView::MESSAGES;
     editor_mode_ = LoraEditorMode::NONE;
     tx_input_.clear();
     tx_cursor_ = 0;

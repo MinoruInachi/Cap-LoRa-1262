@@ -11,7 +11,7 @@
 
 enum class LoraView { MESSAGES, INFO, SEND };
 enum class LoraMessageDelivery { RECEIVED, PENDING, SENT, FAILED };
-enum class LoraEditorMode { NONE, MESSAGE, NICKNAME };
+enum class LoraEditorMode { NONE, MESSAGE, NICKNAME, AUTO_REPLY };
 
 struct LoraChatMessage {
     std::string text;
@@ -41,6 +41,9 @@ public:
     void begin_send(char first_character = 0);
     void begin_reply(std::string reply_to, std::string reply_to_sender);
     void begin_nickname_edit();
+    // Edits the away-mode auto-reply text, opened from Info like the nickname.
+    void begin_auto_reply_edit(std::string text, size_t limit);
+    void complete_auto_reply_edit();
     void cancel_editor();
     bool append_character(char character);
     bool insert_text(std::string_view text);

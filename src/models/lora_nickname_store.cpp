@@ -1,5 +1,6 @@
 #include "models/lora_nickname_store.hpp"
 #include "models/lora_radio_preferences.hpp"
+#include "models/lora_auto_reply_store.hpp"
 
 #include "models/lora_chat_protocol.hpp"
 
@@ -21,6 +22,7 @@ namespace {
 constexpr char kConfigDirectoryName[] = "Cap-LoRa-1262";
 constexpr char kNicknameFileName[]     = "nickname";
 constexpr char kRadioFileName[]        = "radio";
+constexpr char kAutoReplyFileName[]    = "auto-reply";
 constexpr std::string_view kSkipRadioNotice = "skip-notice-v2";
 
 struct UserConfigLocation {
@@ -207,3 +209,23 @@ bool save_radio_preferences(const RadioPreferences& preferences, std::string& er
 }
 
 }  // namespace cap_lora
+
+namespace lora_auto_reply {
+
+Preferences load_preferences()
+{
+    std::ifstream input(radio_config_location().directory / kAutoReplyFileName);
+    if (!input.is_open()) return {};
+    std::string contents;
+    std::string line;
+    // The file holds two short lines; never read an unbounded amount.
+    while (contents.size() < 4096 && std::getline(input, line)) contents += line + '\n';
+    return parse_preferences(contents);
+}
+
+bool save_preferences(const Preferences& preferences, std::string& error)
+{
+    return save_config(radio_config_location(), kAutoReplyFileName, format_preferences(preferences), error);
+}
+
+}  // namespace lora_auto_reply

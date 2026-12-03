@@ -161,6 +161,27 @@ int main()
     model.cancel_editor();
     model.begin_send();
 
+    // The away text editor opens from Info, keeps its own limit and returns there.
+    model.begin_auto_reply_edit("Away", 100);
+    CHECK(model.view() == LoraView::SEND);
+    CHECK(model.editor_mode() == LoraEditorMode::AUTO_REPLY);
+    CHECK(model.tx_input() == "Away");
+    CHECK(model.cursor_position() == 4);
+    CHECK(model.insert_text(std::string(200, 'w')));
+    CHECK(model.tx_input().size() == 100);
+    CHECK(model.insert_text("") == false);
+    model.cancel_editor();
+    CHECK(model.view() == LoraView::INFO);
+    CHECK(model.editor_mode() == LoraEditorMode::NONE);
+    model.begin_auto_reply_edit("\xE7\x95\x99\xE5\xAE\x88", 100);  // 留守
+    CHECK(model.erase_character());
+    CHECK(model.tx_input() == "\xE7\x95\x99");
+    model.complete_auto_reply_edit();
+    CHECK(model.view() == LoraView::INFO);
+    CHECK(model.editor_mode() == LoraEditorMode::NONE);
+    CHECK(model.tx_input().empty());
+    model.begin_send();
+
     const std::string quoted_message(LoraPageModel::TX_INPUT_LIMIT, 'q');
     const std::string maximum_reply(lora_chat_protocol::kMaxReplyMessageBytes, 'r');
     model.begin_reply(quoted_message, "Alice");

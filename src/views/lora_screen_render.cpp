@@ -205,6 +205,8 @@ void LoraScreen::update_info_content()
     };
     char value[192] = {};
     set_row(InfoRowId::Nickname, model_.nickname().c_str());
+    set_row(InfoRowId::AutoReply, std::string(lora_auto_reply::mode_label(auto_reply_.mode)).c_str());
+    set_row(InfoRowId::AwayText, auto_reply_.away_text.c_str());
     if (lora_info_.rx_count > 0) {
         std::snprintf(value, sizeof(value), "%.0f dBm", lora_info_.rssi);
         set_row(InfoRowId::Rssi, value);
@@ -315,7 +317,10 @@ void LoraScreen::configure_editor_layout()
     lv_obj_set_size(send_view_, lora_app_detail::kScreenWidth, lora_app_detail::kScreenHeight);
     lv_obj_set_style_bg_opa(send_view_, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_radius(send_view_, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_label_set_text(send_title_label_, model_.reply_to().empty() ? "New Message" : "Reply Message");
+    const bool auto_reply_text = model_.editor_mode() == LoraEditorMode::AUTO_REPLY;
+    lv_label_set_text(send_title_label_, auto_reply_text            ? "Away Message (Auto Reply)"
+                                         : model_.reply_to().empty() ? "New Message"
+                                                                     : "Reply Message");
     lv_obj_set_pos(send_title_label_, 0, 0);
     lv_obj_set_size(send_title_label_, 320, 18);
     lv_obj_set_style_text_font(send_title_label_, cap_gps::uiFont(14), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -334,7 +339,8 @@ void LoraScreen::configure_editor_layout()
     configure_button(send_cancel_button_, 17, lora_app_detail::kSendActionButtonY, 110,
                      lora_app_detail::kSendActionButtonHeight, "ESC: Cancel", cap_gps::uiFont(14));
     configure_button(send_confirm_button_, 203, lora_app_detail::kSendActionButtonY, 100,
-                     lora_app_detail::kSendActionButtonHeight, "Enter: Send", cap_gps::uiFont(14));
+                     lora_app_detail::kSendActionButtonHeight, auto_reply_text ? "Enter: Save" : "Enter: Send",
+                     cap_gps::uiFont(14));
 }
 
 void LoraScreen::update_send_content()
@@ -582,7 +588,8 @@ void LoraScreen::render_current_view()
 {
     bool show_messages = model_.view() == LoraView::MESSAGES;
     bool show_info     = model_.view() == LoraView::INFO;
-    bool show_send     = model_.editor_mode() == LoraEditorMode::MESSAGE;
+    bool show_send     = model_.editor_mode() == LoraEditorMode::MESSAGE ||
+                     model_.editor_mode() == LoraEditorMode::AUTO_REPLY;
     bool show_nickname = model_.editor_mode() == LoraEditorMode::NICKNAME;
     const bool send_is_overlay =
         send_view_ && active_view_ != send_view_ && !lv_obj_has_flag(send_view_, LV_OBJ_FLAG_HIDDEN);
@@ -620,7 +627,7 @@ void LoraScreen::create_ui()
         info_change_name_button_, info_stats_label_,         info_table_,              info_table_content_,
         send_title_label_,        send_input_bubble_,        send_input_label_,        send_cursor_label_,
         send_status_label_,       send_cancel_button_,       send_confirm_button_,     page_dots_[0],
-        page_dots_[1],            messages_title_,          info_radio_settings_};
+        page_dots_[1],            messages_title_,          info_radio_settings_,     auto_reply_badge_};
     for (lv_obj_t *object : persistent_children) track_owned_handle(object);
     for (lv_obj_t *object : info_value_labels_) track_owned_handle(object);
 }
@@ -658,6 +665,9 @@ void LoraScreen::create_help_view()
              : "") +
         "\nInfo\nView radio and link details. Up / Down: scroll. Enter: change nickname (10 bytes max). "
         "S: select a radio region.\n\n"
+        "Auto reply\nA (in Info): Off, Signal test, Away message. Signal test answers each message with its "
+        "RSSI and SNR; Away message answers each sender once in 10 minutes. E (in Info): edit the away message. "
+        "Replies start with [Auto] and are never answered automatically.\n\n"
         "Messages: 116 bytes max, or 107 bytes when replying. Japanese characters take 3 bytes each.\n\n"
         "Sending or failed messages can be copied, but not replied to.\n\n"
         "Fn + H: open Help\nUp / Down: scroll Help";
@@ -694,6 +704,10 @@ void LoraScreen::create_messages_view()
     if (messages_title_)
         make_label(messages_title_, "Messages", 0, 8, 104, 18, cap_gps::uiFont(14), lv_color_hex(0xE4E4E4),
                    LV_TEXT_ALIGN_CENTER);
+    // Auto-reply transmits without user action, so keep it visible while on.
+    auto_reply_badge_ = make_label(messages_view_, "", 224, 3, 92, 13, cap_gps::uiFont(10), lv_color_hex(0xF2C94C),
+                                   LV_TEXT_ALIGN_RIGHT);
+    update_auto_reply_badge();
 }
 
 void LoraScreen::create_info_view()
@@ -746,7 +760,7 @@ void LoraScreen::create_info_view()
     if (!info_table_content_) return;
 
     constexpr std::array<const char *, INFO_ROW_COUNT> captions{
-        "Nickname", "Signal (RSSI)", "SNR (dB)", "Radio Chip", "Region", "Frequency", "TX Power", "Duty Cycle",
+        "Nickname", "Auto Reply", "Away Text", "Signal (RSSI)", "SNR (dB)", "Radio Chip", "Region", "Frequency", "TX Power", "Duty Cycle",
         "Version", "Modulation", "Bandwidth", "Spread Factor", "Coding Rate", "Preamble", "Sync Word",
         "TCXO Voltage", "Current Limit", "Payload Limit", "SPI Device", "PI4IO",
     };
@@ -902,6 +916,7 @@ void LoraScreen::clear_deleted_handles(lv_obj_t *deleted)
     if (deleted == info_status_label_) info_status_label_ = nullptr;
     if (deleted == info_change_name_button_) info_change_name_button_ = nullptr;
     if (deleted == info_radio_settings_) info_radio_settings_ = nullptr;
+    if (deleted == auto_reply_badge_) auto_reply_badge_ = nullptr;
     if (deleted == radio_notice_ || deleted == radio_setup_) {
         if (deleted == radio_notice_) radio_notice_ = nullptr;
         if (deleted == radio_setup_) radio_setup_ = nullptr;
@@ -932,6 +947,7 @@ void LoraScreen::clear_deleted_handles(lv_obj_t *deleted)
         messages_view_            = nullptr;
         message_list_             = nullptr;
         messages_title_           = nullptr;
+        auto_reply_badge_         = nullptr;
         empty_message_label_      = nullptr;
         empty_message_hint_label_ = nullptr;
         last_message_row_         = nullptr;
@@ -970,6 +986,7 @@ void LoraScreen::clear_deleted_handles(lv_obj_t *deleted)
     if (active_view_ == deleted) active_view_ = nullptr;
     if (deleted == page_root_) {
         page_root_                = nullptr;
+        auto_reply_badge_         = nullptr;
         help_view_                = nullptr;
         help_content_             = nullptr;
         messages_view_            = nullptr;

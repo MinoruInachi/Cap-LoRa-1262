@@ -508,6 +508,13 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME cap_lora_utf8 COMMAND cap_lora_utf8_tests)
 
+    add_executable(cap_lora_auto_reply_tests tests/lora_auto_reply_test.cpp)
+    target_include_directories(cap_lora_auto_reply_tests PRIVATE "${CAP_LORA_ROOT}/tests" "${CAP_LORA_SRC_DIR}")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(cap_lora_auto_reply_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME cap_lora_auto_reply COMMAND cap_lora_auto_reply_tests)
+
     add_executable(cap_lora_ime_policy_tests tests/lora_ime_policy_test.cpp)
     target_include_directories(cap_lora_ime_policy_tests PRIVATE "${CAP_LORA_ROOT}/tests" "${CAP_LORA_SRC_DIR}")
     target_link_libraries(cap_lora_ime_policy_tests PRIVATE lvgl::lvgl)

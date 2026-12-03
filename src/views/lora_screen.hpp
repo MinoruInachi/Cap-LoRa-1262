@@ -7,6 +7,7 @@
 #pragma once
 
 #include "hal/ui_fonts.hpp"
+#include "models/lora_auto_reply.hpp"
 #include "models/lora_page_model.hpp"
 #include "models/lora_utf8.hpp"
 #include "models/lora_page_contract.hpp"
@@ -22,6 +23,7 @@
 #include <cstring>
 #include <deque>
 #include <memory>
+#include <random>
 #include <string>
 #include <thread>
 #include <utility>
@@ -79,6 +81,8 @@ private:
 
     enum class InfoRowId : uint8_t {
         Nickname,
+        AutoReply,
+        AwayText,
         Rssi,
         Snr,
         Radio,
@@ -120,6 +124,20 @@ private:
     std::unique_ptr<cap_lora::CapLoRa1262> lora_device_;
     uint32_t last_init_attempt_tick_ = 0;
     std::string pending_tx_text_;
+    // Auto-reply settings, the rate limiter, and the one reply waiting for its
+    // random delay (only one is ever queued; further triggers are dropped).
+    struct PendingAutoReply {
+        bool active = false;
+        std::string message;
+        std::string reply_to;
+        std::string reply_to_sender;
+        uint32_t created_ms = 0;
+        uint32_t due_ms     = 0;
+    };
+    lora_auto_reply::Preferences auto_reply_;
+    lora_auto_reply::Limiter auto_reply_limiter_;
+    PendingAutoReply pending_auto_reply_;
+    std::minstd_rand auto_reply_random_{std::random_device{}()};
     std::string clipboard_text_;
 
     lv_timer_t *poll_timer_             = nullptr;
@@ -132,6 +150,7 @@ private:
     lv_obj_t *messages_view_            = nullptr;
     lv_obj_t *message_list_             = nullptr;
     lv_obj_t *messages_title_           = nullptr;
+    lv_obj_t *auto_reply_badge_         = nullptr;
     lv_obj_t *empty_message_label_      = nullptr;
     lv_obj_t *empty_message_hint_label_ = nullptr;
     lv_obj_t *last_message_row_         = nullptr;
@@ -257,6 +276,14 @@ private:
     void open_nickname_editor();
     void cancel_editor();
     void save_nickname();
+    void cycle_auto_reply_mode();
+    void open_auto_reply_editor();
+    void save_auto_reply_text();
+    bool save_auto_reply_preferences();
+    void update_auto_reply_badge();
+    void schedule_auto_reply(const std::string &message, const std::string &sender, float rssi, float snr);
+    void service_auto_reply();
+    size_t editor_text_limit() const;
     bool handle_send_key(uint32_t key);
     bool handle_navigation_key(uint32_t key);
     bool help_shown() const;

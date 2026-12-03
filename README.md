@@ -123,6 +123,30 @@ Key controls:
 - `Fn+H` (`H` on desktop): open Help; Esc closes it
 - Esc: close a dialog or exit
 
+### Auto reply
+
+The app can answer received messages by itself. On the Info page, press `A`
+to switch between the modes, and `E` to edit the away message. While a mode is
+on, `AUTO: SIGNAL` or `AUTO: AWAY` is shown at the top right of Messages.
+
+| Mode | Reply |
+| --- | --- |
+| Off | No automatic replies (default) |
+| Signal test | Every received message is answered with the signal it arrived with, for example `[Auto] RSSI -87 dBm, SNR 6.5 dB`. Use it on one device to measure range from another. |
+| Away message | Each sender gets your away message (100 bytes max; Japanese input works) once in 10 minutes. |
+
+- Auto replies quote the message they answer and start with `[Auto] `. A
+  message that starts with `[Auto] ` is never answered automatically, so two
+  devices with auto reply on do not answer each other forever.
+- The app waits a random 0.5 to 2.5 s before replying, so devices that hear the
+  same message do not all transmit at once. It sends at most one auto reply
+  every 5 s and never more than one is waiting.
+- Auto replies follow the region's rules like any other message (duty cycle,
+  and in JP carrier sense). A reply the radio cannot send is dropped, not
+  retried later; a busy channel is retried for up to 10 s.
+- The mode and the away message are saved in `~/.config/Cap-LoRa-1262/auto-reply`
+  and kept across restarts.
+
 ### Japanese input
 
 Japanese input uses fcitx5 with mozc, anthy, or skk, set up on the device for
