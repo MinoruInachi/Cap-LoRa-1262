@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(M5CardputerZeroCapLoRa1262 VERSION 1.0.4 LANGUAGES C CXX ASM)
+project(M5CardputerZeroCapLoRa1262 VERSION 1.0.5 LANGUAGES C CXX ASM)
 
 option(CAP_LORA_USE_SDL "Use LVGL's SDL backend for desktop development" ON)
 option(BUILD_TESTING "Build Cap-LoRa-1262 tests" OFF)
